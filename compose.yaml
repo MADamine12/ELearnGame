@@ -1,0 +1,54 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-LearnRealm_DevOnly_Password1!}
+    ports:
+      - "1434:1433"
+    volumes:
+      - learnrealm-sql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: src/LearnRealm.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__LearnRealm: "Server=db,1433;Database=LearnRealm;User Id=sa;Password=${MSSQL_SA_PASSWORD:-LearnRealm_DevOnly_Password1!};TrustServerCertificate=True;Encrypt=False"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-LearnRealm-Local-Development-Key-Change-Before-Deployment-123456}
+      Database__EnsureCreated: "true"
+      Groq__ApiKey: ${GROQ_API_KEY:-}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: src/LearnRealm.Web/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Api__BaseUrl: http://api:8080/
+    ports:
+      - "8081:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  learnrealm-sql-data:

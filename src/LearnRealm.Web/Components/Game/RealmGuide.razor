@@ -1,0 +1,22 @@
+@namespace LearnRealm.Web.Components.Game
+
+<aside class="realm-guide" aria-label="@Label">
+    <span class="guide-spark guide-spark-one" aria-hidden="true">✦</span>
+    <span class="guide-spark guide-spark-two" aria-hidden="true">✧</span>
+    <div class="guide-monster">
+        <MonsterSvg Color="@Color"
+                    Body="@Body"
+                    Mood="MonsterMood.Happy"
+                    EyeCount="2"
+                    Size="MonsterSize.Large"
+                    AriaLabel="@($"{Label}, a friendly monster")" />
+    </div>
+    <p class="guide-bubble">@Message</p>
+</aside>
+
+@code {
+    [Parameter] public string Message { get; set; } = "Ready for an adventure?";
+    [Parameter] public string Label { get; set; } = "Realm guide";
+    [Parameter] public string Color { get; set; } = "#8a71df";
+    [Parameter] public MonsterBody Body { get; set; } = MonsterBody.Fluffy;
+}

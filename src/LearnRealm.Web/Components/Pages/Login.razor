@@ -1,0 +1,89 @@
+@page "/login"
+@inject LearnRealmApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Log in | LearnRealm</PageTitle>
+
+<section class="auth-layout login-layout">
+    <div class="auth-art login-art">
+        <span class="eyebrow">Welcome back, adventurer</span>
+        <h1>Continue your<br /><span class="text-gradient">adventure.</span></h1>
+        <p>Pick up where you left off and keep your learning streak alive.</p>
+        <div class="login-realm-scene" aria-hidden="true">
+            <div class="login-orbit login-orbit-one"></div>
+            <div class="login-orbit login-orbit-two"></div>
+            <span class="login-star login-star-one">✦</span>
+            <span class="login-star login-star-two">✧</span>
+            <div class="login-crystal"><span>✦</span></div>
+            <div class="login-realm-card">
+                <span class="login-realm-icon">⌘</span>
+                <span><b>Codewood Forest</b><small>Your next quest awaits</small></span>
+                <span class="login-realm-check">✓</span>
+            </div>
+        </div>
+    </div>
+    <div class="auth-card">
+        <a class="back-link" href="/">← Back to LearnRealm</a>
+        <h2>Log in</h2>
+        <p class="muted">Enter your details to continue your journey.</p>
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-error" role="alert">@_error</div>
+        }
+        <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+            <label class="form-field">
+                <span>Email address</span>
+                <InputText @bind-Value="_form.Email" type="email" autocomplete="email" placeholder="you@example.com" />
+                <ValidationMessage For="() => _form.Email" />
+            </label>
+            <label class="form-field">
+                <span>Password</span>
+                <InputText @bind-Value="_form.Password" type="password" autocomplete="current-password" placeholder="Your password" />
+                <ValidationMessage For="() => _form.Password" />
+            </label>
+            <button class="button button-primary button-full" type="submit" disabled="@_busy">
+                @(_busy ? "Opening your realm…" : "Log in")
+            </button>
+        </EditForm>
+        <p class="auth-switch">New to LearnRealm? <a href="/register">Create an account</a></p>
+    </div>
+</section>
+
+@code {
+    private readonly LoginForm _form = new();
+    private bool _busy;
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.LoginAsync(new LoginCommand(_form.Email.Trim(), _form.Password));
+            Navigation.NavigateTo("/dashboard");
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class LoginForm
+    {
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

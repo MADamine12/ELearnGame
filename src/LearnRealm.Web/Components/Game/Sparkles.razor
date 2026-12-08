@@ -1,0 +1,21 @@
+@namespace LearnRealm.Web.Components.Game
+
+@if (Active)
+{
+    <div @key="_key" class="sparkles-burst" aria-hidden="true">
+        @for (var index = 0; index < Count; index++)
+        {
+            <span class="sparkle" style="@SparkleStyle(index)">✦</span>
+        }
+    </div>
+}
+
+@code {
+    private readonly string _key = Guid.NewGuid().ToString("N");
+
+    [Parameter] public bool Active { get; set; }
+    [Parameter] public int Count { get; set; } = 12;
+
+    private string SparkleStyle(int index) =>
+        $"--sparkle-index:{index};--sparkle-angle:{index * 360d / Math.Max(Count, 1)}deg;--sparkle-delay:{index % 5 * 45}ms";
+}

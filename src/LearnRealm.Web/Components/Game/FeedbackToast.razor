@@ -1,0 +1,22 @@
+@namespace LearnRealm.Web.Components.Game
+
+@if (Visible && !string.IsNullOrWhiteSpace(Message))
+{
+    <div class="feedback-toast toast-@Kind.ToString().ToLowerInvariant()" role="status" aria-live="polite">
+        <span class="toast-icon" aria-hidden="true">@Icon</span>
+        <span>@Message</span>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public FeedbackKind Kind { get; set; } = FeedbackKind.Great;
+
+    private string Icon => Kind switch
+    {
+        FeedbackKind.Oops => "↻",
+        FeedbackKind.Combo => "♨",
+        _ => "✦"
+    };
+}

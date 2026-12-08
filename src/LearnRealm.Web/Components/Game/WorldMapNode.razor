@@ -1,0 +1,86 @@
+@namespace LearnRealm.Web.Components.Game
+
+@if (IsAvailable)
+{
+    <a class="world-map-node node-@State.ToString().ToLowerInvariant() @(IsCurrent ? "node-current" : "") @(IsBoss ? "node-boss" : "")"
+       href="@Href"
+       aria-label="@AccessibleLabel">
+        @NodeContent()
+    </a>
+}
+else
+{
+    <div class="world-map-node node-@State.ToString().ToLowerInvariant() @(IsBoss ? "node-boss" : "")"
+         aria-label="@AccessibleLabel"
+         aria-disabled="true">
+        @NodeContent()
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public string Subject { get; set; } = string.Empty;
+    [Parameter] public string Description { get; set; } = string.Empty;
+    [Parameter] public string Glyph { get; set; } = "✦";
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public WorldMapNodeState State { get; set; } = WorldMapNodeState.Locked;
+    [Parameter] public bool IsCurrent { get; set; }
+    [Parameter] public bool IsBoss { get; set; }
+    [Parameter] public bool ShowMascot { get; set; }
+
+    private bool IsAvailable => State != WorldMapNodeState.Locked && !string.IsNullOrWhiteSpace(Href);
+
+    private string AccessibleLabel
+    {
+        get
+        {
+            var state = State switch
+            {
+                WorldMapNodeState.Completed => "completed",
+                WorldMapNodeState.Unlocked => IsCurrent ? "current, unlocked" : "unlocked",
+                WorldMapNodeState.Boss => "boss challenge",
+                _ => "locked"
+            };
+            return $"{Name}, {Subject}, {state}";
+        }
+    }
+
+    private RenderFragment NodeContent() => @<div class="world-node-inner">
+        <span class="world-node-orb">
+            @if (IsBoss || State == WorldMapNodeState.Boss)
+            {
+                <span class="world-node-crown" aria-hidden="true">♛</span>
+            }
+            else if (State == WorldMapNodeState.Completed)
+            {
+                <span class="world-node-check" aria-hidden="true">✓</span>
+            }
+            else if (State == WorldMapNodeState.Locked)
+            {
+                <span class="world-node-lock" aria-hidden="true">⌑</span>
+            }
+            else
+            {
+                <span class="world-node-glyph" aria-hidden="true">@Glyph</span>
+            }
+            @if (ShowMascot)
+            {
+                <span class="world-node-mascot">
+                    <MonsterSvg Color="#8a71df" Body="MonsterBody.Blob" Mood="MonsterMood.Happy"
+                                EyeCount="2" Size="MonsterSize.Small" AriaLabel="Your mascot is here" />
+                </span>
+            }
+        </span>
+        <span class="world-node-caption">
+            <span class="world-node-subject">@Subject</span>
+            <strong>@Name</strong>
+            <small>@Description</small>
+            <span class="world-node-status">
+                @(State == WorldMapNodeState.Completed ? "Completed" :
+                    State == WorldMapNodeState.Boss || IsBoss ? "Boss challenge" :
+                    State == WorldMapNodeState.Locked ? "Locked" :
+                    IsCurrent ? "Your next stop" : "Ready to explore")
+            </span>
+        </span>
+    </div>;
+}

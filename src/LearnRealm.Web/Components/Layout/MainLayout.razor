@@ -1,0 +1,100 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+@inject SoundService Sound
+
+<div class="app-shell app-shell-adventure">
+    <header class="topbar">
+        <a class="brand" href="/">
+            <span class="brand-mark">✦</span>
+            <span>Learn<span class="brand-accent">Realm</span></span>
+        </a>
+        <button class="mobile-menu" aria-label="Toggle navigation" aria-expanded="@_menuOpen"
+                @onclick="() => _menuOpen = !_menuOpen">☰</button>
+        <nav class="main-nav @(_menuOpen ? "is-open" : "")" aria-label="Main navigation">
+            @if (_session is null)
+            {
+                <a href="/#how-it-works">How it works</a>
+                <a href="/login">Log in</a>
+                <a class="button button-small button-primary" href="/register">Start playing</a>
+            }
+            else
+            {
+                <a href="/dashboard">Dashboard</a>
+                <a href="/worlds">World map</a>
+                <a href="/leaderboard">Leaderboard</a>
+                <a href="/profile">Profile</a>
+                @if (_session.Role == UserRole.Student)
+                {
+                    <a href="/duels">Duels</a>
+                    <a href="/shop">Shop</a>
+                }
+                @if (_session.Role is UserRole.Teacher or UserRole.Admin)
+                {
+                    <a href="/teacher">Teacher</a>
+                }
+                @if (_session.Role == UserRole.Admin)
+                {
+                    <a href="/admin">Admin</a>
+                }
+                <button class="nav-logout sound-toggle" aria-pressed="@_soundEnabled" @onclick="ToggleSoundAsync">
+                    Sound: @(_soundEnabled ? "on" : "off")
+                </button>
+                <button class="nav-logout" @onclick="LogoutAsync">Log out</button>
+            }
+        </nav>
+    </header>
+
+    <main class="main-content player-experience">
+        @Body
+    </main>
+    <footer class="site-footer">
+        <span>LearnRealm · Learn by playing.</span>
+        <span>Built for curious minds <span aria-hidden="true">✦</span></span>
+    </footer>
+</div>
+
+@code {
+    private AuthResponse? _session;
+    private bool _menuOpen;
+    private bool _soundEnabled;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _soundEnabled = Sound.IsEnabled;
+        Sound.EnabledChanged += OnSoundEnabledChanged;
+        _session = await SessionStore.GetAsync();
+        SessionStore.Changed += OnSessionChanged;
+    }
+
+    private void OnSessionChanged(AuthResponse? session)
+    {
+        _session = session;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LogoutAsync()
+    {
+        await SessionStore.ClearAsync();
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task ToggleSoundAsync()
+    {
+        await Sound.SetEnabledAsync(!_soundEnabled);
+        _soundEnabled = Sound.IsEnabled;
+    }
+
+    private void OnSoundEnabledChanged(bool enabled)
+    {
+        _soundEnabled = enabled;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        SessionStore.Changed -= OnSessionChanged;
+        Sound.EnabledChanged -= OnSoundEnabledChanged;
+    }
+}

@@ -1,0 +1,124 @@
+@page "/profile"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Profile | LearnRealm</PageTitle>
+
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Opening your profile…</div>
+}
+else if (_progress is null)
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+else
+{
+    <section class="profile-hero panel">
+        <div class="profile-avatar" aria-hidden="true">@(_progress.DisplayName.Length > 0 ? char.ToUpperInvariant(_progress.DisplayName[0]) : '✦')</div>
+        <div class="profile-identity">
+            <span class="eyebrow">Your adventurer profile</span>
+            <h1>@_progress.DisplayName</h1>
+            <p>@_progress.Role · Level @_progress.Level</p>
+        </div>
+        <div class="profile-total"><span>Total XP</span><strong>@_progress.TotalExperiencePoints.ToString("N0")</strong></div>
+    </section>
+    <RealmGuide Message="Look how far you've travelled!" Label="Profile guide" Color="#f0a24e" Body="MonsterBody.Fluffy" />
+
+    <section class="stat-grid profile-stats">
+        <article class="stat-card stat-xp"><span class="stat-icon">⚔</span><span class="stat-label">Quests complete</span><strong>@_progress.CompletedQuestCount</strong><small>One lesson at a time</small></article>
+        <article class="stat-card stat-mint"><span class="stat-icon">✓</span><span class="stat-label">Correct answers</span><strong>@_progress.CorrectAnswerCount</strong><small>Knowledge in action</small></article>
+        <article class="stat-card stat-streak"><span class="stat-icon">♨</span><span class="stat-label">Best streak</span><strong>@_progress.BestStreakDays <small>days</small></strong><small>@_progress.StreakFreezesAvailable streak freezes</small></article>
+    </section>
+
+    <section class="profile-columns">
+        <article class="panel activity-panel">
+            <div class="section-heading-inline"><div><span class="eyebrow">Seven-day activity</span><h2>Learning heatmap</h2></div></div>
+            <div class="activity-heatmap" aria-label="Experience earned by day during the last week">
+                @foreach (var point in _progress.RecentExperience)
+                {
+                    <div class="activity-day">
+                        <span class="heat-cell @ActivityClass(point.ExperiencePoints)" title="@($"{point.Date:d}: {point.ExperiencePoints} XP")"></span>
+                        <small>@point.Date.ToString("ddd")</small>
+                    </div>
+                }
+            </div>
+        </article>
+        <article class="panel">
+            <div class="section-heading-inline"><div><span class="eyebrow">Keep growing</span><h2>Recent XP</h2></div></div>
+            <div class="xp-chart profile-chart" role="img" aria-label="Experience earned over the last seven days">
+                @foreach (var point in _progress.RecentExperience)
+                {
+                    <div class="xp-chart-column">
+                        <span class="xp-chart-value">@point.ExperiencePoints</span>
+                        <div class="xp-chart-bar" style="height: @ChartHeight(point.ExperiencePoints)%"></div>
+                        <span class="xp-chart-date">@point.Date.ToString("ddd")</span>
+                    </div>
+                }
+            </div>
+        </article>
+        <article class="panel profile-xp-panel">
+            <div class="section-heading-inline"><div><span class="eyebrow">Proud moments</span><h2>Badges & achievements</h2></div></div>
+            @if (_progress.Achievements.Count == 0)
+            {
+                <div class="badge-empty"><span>✧</span><p>Your story is just beginning. Complete quests to earn your first badge.</p></div>
+            }
+            else
+            {
+                <div class="achievement-list">
+                    @foreach (var badge in _progress.Achievements)
+                    {
+                        <div class="achievement-row">
+                            <span class="achievement-medal">✧</span>
+                            <div><strong>@badge.Name</strong><p>@badge.Description</p></div>
+                            <time>@badge.EarnedAtUtc.ToLocalTime().ToString("MMM d")</time>
+                        </div>
+                    }
+                </div>
+            }
+        </article>
+    </section>
+}
+
+@code {
+    private PlayerProgressSummary? _progress;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            _progress = await Api.GetAsync<PlayerProgressSummary>("api/profile/me");
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int ChartHeight(int value) => Math.Clamp(value * 100 / Math.Max(1, _progress?.RecentExperience.Max(x => x.ExperiencePoints) ?? 1), 8, 100);
+
+    private static string ActivityClass(int experiencePoints) => experiencePoints switch
+    {
+        <= 0 => "heat-none",
+        < 20 => "heat-low",
+        < 50 => "heat-medium",
+        _ => "heat-high"
+    };
+}

@@ -1,0 +1,122 @@
+@page "/duels"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Duel lobby | LearnRealm</PageTitle>
+
+<section class="page-heading">
+    <span class="eyebrow">Challenge a fellow adventurer</span>
+    <h1>The duel lobby</h1>
+    <p>Race through the same five questions. Think fast, answer carefully, and see who earns the most points.</p>
+</section>
+
+<section class="duel-lobby-grid">
+    <article class="panel duel-create-panel">
+        <span class="lobby-icon">⚔</span>
+        <span class="eyebrow">Create a match</span>
+        <h2>Challenge a friend</h2>
+        <p>Ask your friend for their LearnRealm user ID, then create a private duel.</p>
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-error" role="alert">@_error</div>
+        }
+        <EditForm Model="_form" OnValidSubmit="CreateDuelAsync">
+            <DataAnnotationsValidator />
+            <label class="form-field"><span>Opponent user ID</span><InputText @bind-Value="_form.OpponentUserId" placeholder="00000000-0000-0000-0000-000000000000" /></label>
+            <ValidationMessage For="() => _form.OpponentUserId" />
+            <button type="submit" class="button button-primary button-full" disabled="@_busy">@(_busy ? "Creating match…" : "Create duel")</button>
+        </EditForm>
+    </article>
+    <article class="panel duel-join-panel">
+        <span class="lobby-icon join-icon">↗</span>
+        <span class="eyebrow">Join a match</span>
+        <h2>Already invited?</h2>
+        <p>Enter the duel ID shared by the other player to join their match.</p>
+        <EditForm Model="_joinForm" OnValidSubmit="JoinDuelAsync">
+            <DataAnnotationsValidator />
+            <label class="form-field"><span>Duel ID</span><InputText @bind-Value="_joinForm.DuelId" placeholder="Paste duel ID" /></label>
+            <ValidationMessage For="() => _joinForm.DuelId" />
+            <button type="submit" class="button button-outline button-full" disabled="@_busy">Join duel <span aria-hidden="true">→</span></button>
+        </EditForm>
+    </article>
+</section>
+
+<section class="duel-rules panel">
+    <div><span class="eyebrow">How it works</span><h2>Fast minds, fair fights.</h2></div>
+    <ul>
+        <li><span>01</span> You both get the same five questions.</li>
+        <li><span>02</span> Correct answers score points; speed adds a bonus.</li>
+        <li><span>03</span> The server verifies every answer and deadline.</li>
+    </ul>
+</section>
+
+@code {
+    private readonly CreateDuelForm _form = new();
+    private readonly JoinDuelForm _joinForm = new();
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+        }
+    }
+
+    private async Task CreateDuelAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (!Guid.TryParse(_form.OpponentUserId, out var opponentId))
+            {
+                _error = "Enter a valid user ID.";
+                return;
+            }
+
+            var duel = await Api.PostAsync<DuelCreateCommand, DuelSummary>(
+                "api/duels",
+                new DuelCreateCommand(opponentId));
+            Navigation.NavigateTo($"/duels/{duel.Id}");
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task JoinDuelAsync()
+    {
+        if (!Guid.TryParse(_joinForm.DuelId, out var duelId))
+        {
+            _error = "Enter a valid duel ID.";
+            return Task.CompletedTask;
+        }
+
+        Navigation.NavigateTo($"/duels/{duelId}");
+        return Task.CompletedTask;
+    }
+
+    private sealed class CreateDuelForm
+    {
+        [Required]
+        public string OpponentUserId { get; set; } = string.Empty;
+    }
+
+    private sealed class JoinDuelForm
+    {
+        [Required]
+        public string DuelId { get; set; } = string.Empty;
+    }
+}

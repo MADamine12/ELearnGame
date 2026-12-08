@@ -1,0 +1,82 @@
+.monster-svg {
+    width: 180px;
+    height: 180px;
+    overflow: visible;
+    filter: drop-shadow(0 10px 10px rgba(47, 52, 94, .12));
+    transform-origin: 50% 82%;
+    animation: monster-breathe 2.8s var(--lr-ease-soft, ease) infinite alternate;
+}
+
+.monster-small { width: 112px; height: 112px; }
+.monster-medium { width: 180px; height: 180px; }
+.monster-large { width: 250px; height: 250px; }
+
+.monster-shadow {
+    fill: rgba(55, 61, 100, .14);
+}
+
+.monster-body {
+    fill: var(--monster-color);
+}
+
+.monster-horn {
+    fill: #ffe89a;
+    stroke: #fff2ba;
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+
+.monster-foot {
+    fill: var(--monster-color);
+}
+
+.monster-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: monster-blink var(--blink-duration, 4s) ease-in-out var(--blink-delay, 0ms) infinite;
+}
+
+.monster-pupil {
+    animation: monster-look 7s var(--lr-ease-soft, ease) infinite alternate;
+}
+
+.monster-mouth {
+    transform-origin: 110px 158px;
+    animation: mouth-calm 3.6s ease-in-out infinite;
+}
+
+.mood-happy .monster-mouth,
+.mood-win .monster-mouth {
+    animation: mouth-laugh 1.2s var(--lr-ease-bouncy, ease) infinite alternate;
+}
+
+.mood-hit {
+    animation: monster-hit .32s steps(2) 2;
+}
+
+@keyframes monster-breathe {
+    0% { transform: translateY(0) scale(1, 1); }
+    100% { transform: translateY(-5px) scale(1.025, .985); }
+}
+
+@keyframes monster-blink {
+    0%, 88%, 94%, 100% { transform: scaleY(1); }
+    90%, 92% { transform: scaleY(.08); }
+}
+
+@keyframes monster-look {
+    0%, 32% { transform: translateX(-2px); }
+    68%, 100% { transform: translateX(3px); }
+}
+
+@keyframes mouth-calm {
+    50% { transform: scaleY(.94); }
+}
+
+@keyframes mouth-laugh {
+    to { transform: scaleY(1.12) scaleX(.96); }
+}
+
+@keyframes monster-hit {
+    50% { transform: translateX(8px) rotate(3deg) scale(.96, 1.05); }
+}

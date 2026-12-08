@@ -1,0 +1,255 @@
+@namespace LearnRealm.Web.Components.Game
+
+<div class="scene-background scene-theme-@Theme.ToString().ToLowerInvariant()"
+     role="img" aria-label="@ThemeDescription" style="@ThemeStyle">
+    <svg class="scene-art" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+            <linearGradient id="@($"{_id}-sky")" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--scene-sky-top)" />
+                <stop offset="1" stop-color="var(--scene-sky-bottom)" />
+            </linearGradient>
+            <linearGradient id="@($"{_id}-path")" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--scene-path-top)" />
+                <stop offset="1" stop-color="var(--scene-path-bottom)" />
+            </linearGradient>
+        </defs>
+
+        <rect width="900" height="640" fill="url(#@($"{_id}-sky"))" />
+        @if (Theme != SceneTheme.Space)
+        {
+            <circle class="scene-sun" cx="747" cy="104" r="44" />
+        }
+
+        @if (Theme != SceneTheme.Space)
+        {
+            <g class="scene-cloud cloud-one">
+                <ellipse cx="153" cy="122" rx="66" ry="20" />
+                <circle cx="126" cy="110" r="25" />
+                <circle cx="158" cy="102" r="33" />
+                <circle cx="190" cy="114" r="23" />
+            </g>
+            <g class="scene-cloud cloud-two">
+                <ellipse cx="690" cy="185" rx="54" ry="17" />
+                <circle cx="669" cy="176" r="20" />
+                <circle cx="695" cy="168" r="27" />
+                <circle cx="721" cy="179" r="18" />
+            </g>
+        }
+
+        @if (Theme is not SceneTheme.Space and not SceneTheme.Desert)
+        {
+            <g class="scene-distant-mountains">
+                <path d="M0 370 95 244 145 300 236 174 320 284 402 210 485 322 568 212 660 310 743 183 900 375V490H0Z" fill="var(--scene-mountain-far)" />
+                <path d="m95 244 30 40 20 16 31-42 60-84 39 61-28-14-17 37-30-13-25 43-34-17-25 30-34-17-31 39-21-26Z" fill="var(--scene-mountain-cap)" />
+                <path d="m236 174 35 61 24 28 25-32-24-13-22 8-18-28-20-24Z" fill="var(--scene-mountain-cap)" />
+                <path d="m402 210 36 48 24 38 25 26-44-11-27-23-32 19-24-15-26 16-16-17Z" fill="var(--scene-mountain-cap)" />
+                <path d="m568 212 38 50 26 30 27 18-40-7-22-17-28 15-24-13-30 20-23-18Z" fill="var(--scene-mountain-cap)" />
+                <path d="m743 183 42 57 29 38 30 19-46-10-25-20-28 12-27-18-23 13-27-15Z" fill="var(--scene-mountain-cap)" />
+            </g>
+
+            <g class="scene-mid-mountains">
+                <path d="M0 411 127 279 209 355 321 218 431 351 546 239 670 365 766 271 900 390V526H0Z" fill="var(--scene-mountain-near)" />
+                <path d="m127 279 39 42 25 34-40-7-20 18-34-11-35 33-27-4Z" fill="var(--scene-mountain-cap)" />
+                <path d="m321 218 39 49 34 47 35 37-49-12-27-21-35 20-31-16-34 24-25-13Z" fill="var(--scene-mountain-cap)" />
+                <path d="m546 239 41 45 39 38 44 43-55-14-31-21-28 18-36-17-35 21-26-16Z" fill="var(--scene-mountain-cap)" />
+                <path d="m766 271 47 46 37 42 34 31-47-10-30-21-27 16-37-15-28 15-36-20Z" fill="var(--scene-mountain-cap)" />
+            </g>
+        }
+
+        @if (Theme is SceneTheme.Snow or SceneTheme.Forest)
+        {
+            <g class="scene-back-trees">
+                <path d="M0 398Q230 358 421 402T900 385V530H0Z" fill="var(--scene-tree-hills)" />
+                <g class="pine pine-a" transform="translate(48 304)">
+                    <path d="M30 0 0 61h17L-3 98h25v35h17V98h25L44 61h17Z" />
+                    <path class="pine-snow" d="m30 0-19 38 15-8 9 2 17 20-8-4-10 5-9-5-17 11 7-14-8 4Z" />
+                </g>
+                <g class="pine pine-b" transform="translate(812 300) scale(1.05)">
+                    <path d="M30 0 0 61h17L-3 98h25v35h17V98h25L44 61h17Z" />
+                    <path class="pine-snow" d="m30 0-19 38 15-8 9 2 17 20-8-4-10 5-9-5-17 11 7-14-8 4Z" />
+                </g>
+            </g>
+
+            <g class="scene-front-trees">
+                <g transform="translate(4 390) scale(1.3)">
+                    <path d="M30 0 0 61h17L-3 98h25v35h17V98h25L44 61h17Z" />
+                    <path class="pine-snow" d="m30 0-19 38 15-8 9 2 17 20-8-4-10 5-9-5-17 11 7-14-8 4Z" />
+                </g>
+                <g transform="translate(862 387) scale(1.35)">
+                    <path d="M30 0 0 61h17L-3 98h25v35h17V98h25L44 61h17Z" />
+                    <path class="pine-snow" d="m30 0-19 38 15-8 9 2 17 20-8-4-10 5-9-5-17 11 7-14-8 4Z" />
+                </g>
+            </g>
+        }
+
+        @if (Theme is SceneTheme.Snow or SceneTheme.Forest or SceneTheme.Desert or SceneTheme.Candy)
+        {
+            <g class="scene-bird" transform="translate(522 137)">
+                <path d="M0 11q12-14 23 0 11-14 24 0" fill="none" stroke="var(--scene-bird)" stroke-width="5" stroke-linecap="round" />
+            </g>
+        }
+
+        @if (Theme is SceneTheme.Snow or SceneTheme.Forest or SceneTheme.Candy)
+        {
+            <path d="M0 483Q142 449 288 484T576 485T900 462V640H0Z" fill="var(--scene-ground)" />
+        }
+        else if (Theme == SceneTheme.Desert)
+        {
+            <g class="scene-desert-dunes">
+                <path d="M0 452Q163 372 315 456T622 435 900 430V640H0Z" />
+                <path d="M0 516Q170 420 340 522T653 496 900 475V640H0Z" />
+            </g>
+            <g class="scene-cactus" transform="translate(110 390)">
+                <path d="M32 152V35q0-20 14-20t14 20v33h16V45q0-16 13-16t13 16v48H76v59Z" />
+                <path d="M32 79H13V57q0-14 10-14t9 14m47 23h21V83q0-13-10-13t-11 13" />
+            </g>
+            <g class="scene-cactus cactus-small" transform="translate(732 425) scale(.72)">
+                <path d="M32 152V35q0-20 14-20t14 20v33h16V45q0-16 13-16t13 16v48H76v59Z" />
+                <path d="M32 79H13V57q0-14 10-14t9 14m47 23h21V83q0-13-10-13t-11 13" />
+            </g>
+        }
+        else
+        {
+            <g class="scene-space-world">
+                <circle class="space-planet" cx="458" cy="506" r="205" />
+                <ellipse class="space-planet-ring" cx="458" cy="506" rx="267" ry="58" transform="rotate(-12 458 506)" />
+                <path class="space-crater" d="M367 432q30-26 60-3-7 32-37 33-22-5-23-30Zm126 98q23-19 46-2-2 24-27 28-18-3-19-26Z" />
+            </g>
+            @for (var index = 0; index < 38; index++)
+            {
+                <circle class="scene-space-star" style="@ParticleStyle(index)"
+                        cx="@ParticleX(index)" cy="@ParticleY(index)" r="@(index % 7 == 0 ? 3 : 1.8)" />
+            }
+            <g class="scene-space-planet-small">
+                <circle cx="735" cy="270" r="37" />
+                <path d="M704 279q32-20 63-4" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="5" stroke-linecap="round" />
+            </g>
+        }
+
+        @if (Theme != SceneTheme.Space)
+        {
+            <g class="scene-path">
+                <path d="M480 370C446 409 510 437 477 470S417 519 477 548 510 593 450 640" fill="none" stroke="var(--scene-path-shadow)" stroke-width="104" stroke-linecap="round" />
+                <path d="M480 370C446 409 510 437 477 470S417 519 477 548 510 593 450 640" fill="none" stroke="url(#@($"{_id}-path"))" stroke-width="78" stroke-linecap="round" />
+                <path d="M480 370C446 409 510 437 477 470S417 519 477 548 510 593 450 640" fill="none" stroke="var(--scene-path-highlight)" stroke-width="5" stroke-dasharray="3 20" stroke-linecap="round" opacity=".8" />
+            </g>
+        }
+        else
+        {
+            <path class="scene-space-trail" d="M360 420q-90 38 4 76t6 72" />
+        }
+
+        @if (Theme == SceneTheme.Snow)
+        {
+            <g class="scene-snowdrifts">
+                <path d="M0 546Q75 511 160 543T316 542 465 552V640H0Z" fill="#fff" />
+                <path d="M530 548Q615 517 692 544T900 535V640H530Z" fill="#fff" />
+            </g>
+        }
+        else if (Theme == SceneTheme.Forest)
+        {
+            <g class="scene-forest-bushes">
+                <circle cx="145" cy="554" r="31" /><circle cx="176" cy="562" r="23" />
+                <circle cx="760" cy="552" r="36" /><circle cx="790" cy="565" r="24" />
+            </g>
+        }
+
+        @if (Theme is SceneTheme.Snow or SceneTheme.Forest or SceneTheme.Desert)
+        {
+            <g class="scene-rocks">
+                <ellipse cx="100" cy="575" rx="27" ry="15" />
+                <ellipse cx="126" cy="578" rx="16" ry="10" />
+                <ellipse cx="776" cy="582" rx="32" ry="16" />
+                <ellipse cx="751" cy="584" rx="19" ry="11" />
+            </g>
+        }
+
+        @if (Theme == SceneTheme.Snow)
+        {
+            <g class="scene-stump" transform="translate(674 520)">
+                <path d="M4 35 12 4h62l10 31v47H4Z" fill="#a96c4b" />
+                <ellipse cx="43" cy="10" rx="36" ry="15" fill="#f7fcff" />
+                <ellipse cx="43" cy="14" rx="23" ry="7" fill="#dfc5a5" />
+                <path d="M22 48h11v13H22zm30 8h12v15H52z" fill="#80513f" opacity=".55" />
+            </g>
+        }
+
+        @if (Theme is SceneTheme.Snow or SceneTheme.Forest)
+        {
+            <g class="scene-flowers">
+                <g transform="translate(208 562)">
+                    <path d="M0 12v32" stroke="#5cae74" stroke-width="5" stroke-linecap="round" />
+                    <path d="M0 27q-17-16-20 0 13 7 20 1m0 7q16-14 20 1-13 6-20 0" fill="#70c982" />
+                    <circle cy="7" r="8" fill="#f5a9c2" /><circle cx="-8" cy="7" r="6" fill="#ffd867" /><circle cx="8" cy="7" r="6" fill="#ffd867" />
+                </g>
+                <g transform="translate(280 580) scale(.8)">
+                    <path d="M0 12v32" stroke="#5cae74" stroke-width="5" stroke-linecap="round" />
+                    <path d="M0 27q-17-16-20 0 13 7 20 1m0 7q16-14 20 1-13 6-20 0" fill="#70c982" />
+                    <circle cy="7" r="8" fill="#ffe17b" /><circle cx="-8" cy="7" r="6" fill="#f69a45" /><circle cx="8" cy="7" r="6" fill="#f69a45" />
+                </g>
+            </g>
+        }
+
+        @if (Theme == SceneTheme.Candy)
+        {
+            <g class="scene-candy-trees">
+                <path d="M102 555V420" stroke="#a96d7b" stroke-width="12" stroke-linecap="round" />
+                <circle cx="102" cy="402" r="38" /><circle cx="75" cy="421" r="25" /><circle cx="128" cy="424" r="24" />
+                <path d="M792 561V425" stroke="#a96d7b" stroke-width="12" stroke-linecap="round" />
+                <circle cx="792" cy="407" r="36" /><circle cx="768" cy="426" r="24" /><circle cx="818" cy="429" r="24" />
+            </g>
+            <g class="scene-lollipops">
+                <path d="M222 567v-55m0 0a22 22 0 1 0 0-44 22 22 0 0 0 0 44Z" />
+                <path d="M222 490q-12-11 0-17 13 8 0 17" fill="none" stroke="#fff" stroke-width="5" />
+                <path d="M608 572v-60m0 0a24 24 0 1 0 0-48 24 24 0 0 0 0 48Z" />
+                <path d="M608 486q-12-12 0-17 14 8 0 17" fill="none" stroke="#fff" stroke-width="5" />
+            </g>
+        }
+
+        @if (Theme == SceneTheme.Snow)
+        {
+            @for (var index = 0; index < 14; index++)
+            {
+                <circle class="scene-snowflake" style="@ParticleStyle(index)"
+                        cx="@ParticleX(index)" cy="@ParticleY(index)" r="@(index % 3 == 0 ? 3 : 2)" />
+            }
+        }
+        else if (Theme == SceneTheme.Candy)
+        {
+            @for (var index = 0; index < 16; index++)
+            {
+                <rect class="scene-sprinkle" style="@ParticleStyle(index)"
+                      x="@ParticleX(index)" y="@ParticleY(index)" width="8" height="3" rx="2" transform="rotate(@(index * 29) @ParticleX(index) @ParticleY(index))" />
+            }
+        }
+    </svg>
+</div>
+
+@code {
+    private readonly string _id = $"scene-{Guid.NewGuid():N}";
+
+    [Parameter] public SceneTheme Theme { get; set; } = SceneTheme.Snow;
+    [Parameter] public string? AriaLabel { get; set; }
+
+    private string ThemeDescription => AriaLabel ?? Theme switch
+    {
+        SceneTheme.Forest => "Bright forest world with rolling green hills, pine trees, and a winding trail",
+        SceneTheme.Desert => "Warm desert world with golden dunes and cacti",
+        SceneTheme.Space => "Purple outer space world with stars and a ringed planet",
+        SceneTheme.Candy => "Pastel candy world with gumdrop trees and lollipops",
+        _ => "Snowy mountain game scene with a winding purple path"
+    };
+
+    private string ThemeStyle => Theme switch
+    {
+        SceneTheme.Forest => "--scene-sky-top:#8bd5ef;--scene-sky-bottom:#e2f8e6;--scene-mountain-far:#83c3a0;--scene-mountain-near:#58a578;--scene-mountain-cap:#a4ddb0;--scene-tree-hills:#7fc28b;--scene-ground:#9bd88f;--scene-path-top:#9a81ed;--scene-path-bottom:#684ed0;--scene-path-shadow:#d2c8ff;--scene-path-highlight:#e0d9ff;--scene-bird:#41684f;--scene-foreground:#d5f0cf",
+        SceneTheme.Desert => "--scene-sky-top:#ffbd76;--scene-sky-bottom:#ffe7b0;--scene-path-top:#bf77d9;--scene-path-bottom:#9454c0;--scene-path-shadow:#f5c2e9;--scene-path-highlight:#ffe0f5;--scene-bird:#87533d",
+        SceneTheme.Space => "--scene-sky-top:#1c1748;--scene-sky-bottom:#3b327b;--scene-path-top:#8c71f0;--scene-path-bottom:#6349d1;--scene-path-shadow:#c2b5ff;--scene-path-highlight:#f4eaff;--scene-bird:#fff",
+        SceneTheme.Candy => "--scene-sky-top:#f5a9d2;--scene-sky-bottom:#ffe0ef;--scene-mountain-far:#efa9ce;--scene-mountain-near:#e38fbf;--scene-mountain-cap:#ffd9ee;--scene-tree-hills:#f5b2d1;--scene-ground:#ffd8e8;--scene-path-top:#ac7bef;--scene-path-bottom:#7b55d9;--scene-path-shadow:#e7c4ff;--scene-path-highlight:#fff0ff;--scene-bird:#8d5697",
+        _ => "--scene-sky-top:#75c5fa;--scene-sky-bottom:#d7f2ff;--scene-mountain-far:#93b9db;--scene-mountain-near:#759dc3;--scene-mountain-cap:#f7fcff;--scene-tree-hills:#9bd1db;--scene-ground:#eaf8ff;--scene-path-top:#a893f5;--scene-path-bottom:#785ee0;--scene-path-shadow:#c9bcff;--scene-path-highlight:#d7ccff;--scene-bird:#435d78;--scene-foreground:#fff"
+    };
+
+    private static int ParticleX(int index) => 32 + ((index * 67 + 29) % 836);
+    private static int ParticleY(int index) => 34 + ((index * 43 + 17) % 412);
+    private static string ParticleStyle(int index) => $"--flake-index:{index}";
+}

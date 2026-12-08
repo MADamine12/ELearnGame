@@ -1,0 +1,57 @@
+@namespace LearnRealm.Web.Components.Game
+
+<header class="quest-hud" aria-label="Quest progress">
+    <div class="hud-lives" aria-label="@($"{Hearts} of {MaximumHearts} hearts remaining")">
+        @for (var index = 0; index < Math.Clamp(MaximumHearts, 0, 10); index++)
+        {
+            <span class="hud-heart @(index < Hearts ? "is-full" : "")" aria-hidden="true">♥</span>
+        }
+    </div>
+    <div class="hud-xp">
+        <div class="hud-xp-copy"><span>LVL @Level</span><strong>@ExperienceIntoLevel / @Math.Max(ExperienceIntoLevel + ExperienceToNextLevel, 1) XP</strong></div>
+        <div class="hud-xp-track" role="progressbar" aria-label="Experience to next level" aria-valuenow="@ExperiencePercent" aria-valuemin="0" aria-valuemax="100">
+            <span style="width:@ExperiencePercent%"></span>
+        </div>
+    </div>
+    <div class="hud-stats">
+        <span class="hud-stat hud-coins" aria-label="@($"{Coins} coins")"><i aria-hidden="true">◈</i> @Coins</span>
+        <span class="hud-stat hud-streak" aria-label="@($"{Streak} day streak")"><i aria-hidden="true">♨</i> @Streak</span>
+    </div>
+    <div class="hud-actions">
+        <button type="button" class="hud-button" aria-label="@(SoundEnabled ? "Mute sounds" : "Enable sounds")"
+                aria-pressed="@SoundEnabled" @onclick="OnToggleSound">
+            <span aria-hidden="true">@(SoundEnabled ? "♫" : "♪̸")</span>
+        </button>
+        <button type="button" class="hud-button" aria-label="@(DarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                aria-pressed="@DarkMode" @onclick="OnToggleTheme">
+            <span aria-hidden="true">@(DarkMode ? "☀" : "☾")</span>
+        </button>
+        <button type="button" class="hud-button" aria-label="Pause quest" @onclick="OnPause">
+            <span aria-hidden="true">Ⅱ</span>
+        </button>
+    </div>
+</header>
+
+@code {
+    [Parameter] public int Hearts { get; set; }
+    [Parameter] public int MaximumHearts { get; set; }
+    [Parameter] public int Level { get; set; } = 1;
+    [Parameter] public long ExperienceIntoLevel { get; set; }
+    [Parameter] public long ExperienceToNextLevel { get; set; }
+    [Parameter] public int Coins { get; set; }
+    [Parameter] public int Streak { get; set; }
+    [Parameter] public bool SoundEnabled { get; set; }
+    [Parameter] public bool DarkMode { get; set; }
+    [Parameter] public EventCallback OnPause { get; set; }
+    [Parameter] public EventCallback OnToggleSound { get; set; }
+    [Parameter] public EventCallback OnToggleTheme { get; set; }
+
+    private int ExperiencePercent
+    {
+        get
+        {
+            var total = ExperienceIntoLevel + ExperienceToNextLevel;
+            return total <= 0 ? 0 : (int)Math.Clamp(ExperienceIntoLevel * 100d / total, 0, 100);
+        }
+    }
+}

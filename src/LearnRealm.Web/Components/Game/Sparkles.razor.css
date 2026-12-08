@@ -1,0 +1,35 @@
+.sparkles-burst {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.sparkle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: #ffe580;
+    font-size: clamp(14px, 3vw, 26px);
+    opacity: 0;
+    text-shadow: 0 2px 6px rgba(255,255,255,.7);
+    animation: sparkle-burst 850ms var(--lr-ease-bouncy, cubic-bezier(.34, 1.56, .64, 1)) var(--sparkle-delay) both;
+}
+
+.sparkle:nth-child(3n) { color: #fff; }
+.sparkle:nth-child(3n + 1) { color: #ffab7b; }
+
+@keyframes sparkle-burst {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(0) scale(.2); }
+    25% { opacity: 1; }
+    100% {
+        opacity: 0;
+        transform: translate(calc(-50% + cos(var(--sparkle-angle)) * 90px),
+                             calc(-50% + sin(var(--sparkle-angle)) * 90px))
+                   rotate(80deg) scale(1.25);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sparkle { animation: none; opacity: .8; }
+}

@@ -1,0 +1,90 @@
+@page "/register"
+@inject LearnRealmApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Create account | LearnRealm</PageTitle>
+
+<section class="auth-layout">
+    <div class="auth-art">
+        <span class="eyebrow">A whole new world</span>
+        <h1>Make learning<br /><span class="text-gradient">your story.</span></h1>
+        <p>Choose your adventurer name, then start collecting your first XP.</p>
+        <div class="auth-art-emblem">✧</div>
+    </div>
+    <div class="auth-card">
+        <a class="back-link" href="/">← Back to LearnRealm</a>
+        <h2>Create account</h2>
+        <p class="muted">Your adventure is one small step away.</p>
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-error" role="alert">@_error</div>
+        }
+        <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+            <label class="form-field">
+                <span>Adventurer name</span>
+                <InputText @bind-Value="_form.UserName" autocomplete="username" placeholder="NovaTheBrave" />
+                <ValidationMessage For="() => _form.UserName" />
+            </label>
+            <label class="form-field">
+                <span>Email address</span>
+                <InputText @bind-Value="_form.Email" type="email" autocomplete="email" placeholder="you@example.com" />
+                <ValidationMessage For="() => _form.Email" />
+            </label>
+            <label class="form-field">
+                <span>Password</span>
+                <InputText @bind-Value="_form.Password" type="password" autocomplete="new-password" placeholder="At least 12 characters" />
+                <ValidationMessage For="() => _form.Password" />
+                <small class="field-hint">Use at least 12 characters, with upper/lowercase, a number, and a symbol.</small>
+            </label>
+            <button class="button button-primary button-full" type="submit" disabled="@_busy">
+                @(_busy ? "Creating your account…" : "Create my account")
+            </button>
+        </EditForm>
+        <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+    </div>
+</section>
+
+@code {
+    private readonly RegisterForm _form = new();
+    private bool _busy;
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.RegisterAsync(new RegisterUserCommand(
+                _form.UserName.Trim(),
+                _form.Email.Trim(),
+                _form.Password));
+            Navigation.NavigateTo("/dashboard");
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class RegisterForm
+    {
+        [Required, StringLength(40, MinimumLength = 3)]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required, MinLength(12)]
+        public string Password { get; set; } = string.Empty;
+    }
+}

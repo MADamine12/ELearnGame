@@ -1,0 +1,30 @@
+@namespace LearnRealm.Web.Components.Game
+
+@if (Active)
+{
+    <div @key="_key"
+         class="confetti-burst @(FullScreen ? "confetti-fullscreen" : "")"
+         aria-hidden="true">
+        @for (var index = 0; index < Count; index++)
+        {
+            <span class="confetti-piece" style="@PieceStyle(index)"></span>
+        }
+    </div>
+}
+
+@code {
+    private readonly string _key = Guid.NewGuid().ToString("N");
+
+    [Parameter] public bool Active { get; set; }
+    [Parameter] public bool FullScreen { get; set; }
+    [Parameter] public int Count { get; set; } = 36;
+
+    private static string PieceStyle(int index)
+    {
+        var angle = index * 137.5;
+        var distance = 80 + index % 8 * 14;
+        var delay = index % 9 * 24;
+        var size = 6 + index % 5 * 2;
+        return $"--confetti-angle:{angle}deg;--confetti-distance:{distance}px;--confetti-delay:{delay}ms;--confetti-size:{size}px";
+    }
+}

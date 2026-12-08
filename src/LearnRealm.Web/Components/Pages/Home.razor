@@ -1,0 +1,74 @@
+@page "/"
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>LearnRealm — Learning is an adventure</PageTitle>
+
+@if (_session is not null)
+{
+    <div class="redirect-state">Opening your realm…</div>
+}
+else
+{
+    <section class="hero">
+        <div class="hero-copy">
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Your next great adventure starts here</span>
+            <h1>Level up your<br /><span class="text-gradient">learning.</span></h1>
+            <p class="hero-description">
+                Explore magical worlds, answer quests, and grow your skills one victory at a time.
+                Learning has never felt this much like play.
+            </p>
+            <div class="hero-actions">
+                <a class="button button-primary button-large" href="/register">Begin your journey <span aria-hidden="true">→</span></a>
+                <a class="button button-outline button-large" href="/login">I have an account</a>
+            </div>
+            <div class="hero-proof">
+                <RealmGuide Message="Small quests. Big growth!" Label="Your adventure buddy" Color="#8a71df" Body="MonsterBody.Fluffy" />
+            </div>
+        </div>
+        <div class="hero-art" aria-label="Illustration of the LearnRealm adventure map">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="floating-star star-one">✦</div>
+            <div class="floating-star star-two">✧</div>
+            <div class="realm-card realm-card-main">
+                <span class="realm-card-icon">⌘</span>
+                <span><b>Codewood Forest</b><small>Programming · 4 quests</small></span>
+                <span class="realm-card-check">✓</span>
+            </div>
+            <div class="realm-card realm-card-side">
+                <span class="realm-card-icon math-icon">∑</span>
+                <span><b>Numberia</b><small>Mathematics · locked</small></span>
+                <span class="lock-icon">⌑</span>
+            </div>
+            <div class="hero-crystal"><span>✦</span></div>
+            <div class="hero-base"></div>
+            <span class="hero-caption">A world of knowledge awaits</span>
+        </div>
+    </section>
+
+    <section id="how-it-works" class="feature-section">
+        <div class="section-heading">
+            <span class="eyebrow">A better way to learn</span>
+            <h2>Every answer moves you forward.</h2>
+        </div>
+        <div class="feature-grid">
+            <article class="feature-card"><span class="feature-icon purple">◉</span><h3>Explore worlds</h3><p>Travel through subjects made into colorful fantasy realms.</p></article>
+            <article class="feature-card"><span class="feature-icon amber">⚔</span><h3>Take on quests</h3><p>Practice real skills through bite-sized lessons and challenges.</p></article>
+            <article class="feature-card"><span class="feature-icon mint">✧</span><h3>Earn your progress</h3><p>Build streaks, collect rewards, and see how far you've come.</p></article>
+        </div>
+    </section>
+}
+
+@code {
+    private AuthResponse? _session;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _session = await SessionStore.GetAsync();
+        if (_session is not null)
+        {
+            Navigation.NavigateTo("/dashboard");
+        }
+    }
+}

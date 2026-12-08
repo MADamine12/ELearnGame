@@ -1,0 +1,181 @@
+@page "/admin"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Admin console | LearnRealm</PageTitle>
+
+<section class="page-heading teacher-heading">
+    <div><span class="eyebrow">Realm stewardship</span><h1>Admin console</h1><p>Manage player roles and review new learning content.</p></div>
+    <div class="teacher-mark admin-mark">⌘</div>
+</section>
+
+<div class="admin-columns">
+    <section class="panel admin-panel">
+        <div class="section-heading-inline"><div><span class="eyebrow">People</span><h2>User management</h2></div><button class="button button-outline button-small" @onclick="LoadUsersAsync">Refresh</button></div>
+        @if (_users.Count == 0)
+        {
+            <p class="muted">No users loaded yet.</p>
+        }
+        else
+        {
+            <div class="admin-user-list">
+                @foreach (var user in _users)
+                {
+                    <article class="admin-user-row">
+                        <div class="leader-avatar">@Initial(user.UserName)</div>
+                        <div class="admin-user-info"><strong>@user.UserName</strong><small>@user.Email</small></div>
+                        <select aria-label="@($"Role for {user.UserName}")" value="@user.Role" @onchange="eventArgs => UpdateRoleAsync(user.Id, eventArgs)">
+                            <option value="@UserRole.Student">Student</option>
+                            <option value="@UserRole.Teacher">Teacher</option>
+                            <option value="@UserRole.Admin">Admin</option>
+                        </select>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="panel admin-panel">
+        <div class="section-heading-inline"><div><span class="eyebrow">Quality control</span><h2>Pending content</h2></div><button class="button button-outline button-small" @onclick="LoadPendingAsync">Refresh</button></div>
+        @if (_pending.Count == 0)
+        {
+            <div class="badge-empty"><span>✓</span><p>No content is waiting for review.</p></div>
+        }
+        else
+        {
+            <div class="pending-list">
+                @foreach (var content in _pending)
+                {
+                    <article class="pending-card">
+                        <span class="item-type">@content.ContentType</span>
+                        <h3>@content.Name</h3>
+                        <small>Submitted @content.SubmittedAtUtc.ToLocalTime().ToString("MMM d, yyyy") · Creator @content.CreatedByUserId</small>
+                        <div class="pending-actions">
+                            <button class="button button-primary button-small" @onclick="() => ReviewAsync(content, true)">Approve</button>
+                            <button class="button button-danger button-small" @onclick="() => ReviewAsync(content, false)">Decline</button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_notice))
+{
+    <div class="alert @(_noticeIsError ? "alert-error" : "alert-success")" role="status">@_notice</div>
+}
+
+@code {
+    private List<AdminUserSummary> _users = [];
+    private List<ContentReviewSummary> _pending = [];
+    private string? _notice;
+    private bool _noticeIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = await SessionStore.GetAsync();
+        if (session is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        if (session.Role != UserRole.Admin)
+        {
+            Navigation.NavigateTo("/dashboard");
+            return;
+        }
+
+        await Task.WhenAll(LoadUsersAsync(), LoadPendingAsync());
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        try
+        {
+            _users = (await Api.GetAsync<IReadOnlyList<AdminUserSummary>>("api/admin/users?page=1&pageSize=50")).ToList();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            SetError(exception.Message);
+        }
+        catch (HttpRequestException)
+        {
+            SetError("LearnRealm could not reach the API. Check the API address and try again.");
+        }
+    }
+
+    private async Task LoadPendingAsync()
+    {
+        try
+        {
+            _pending = (await Api.GetAsync<IReadOnlyList<ContentReviewSummary>>("api/admin/content/pending")).ToList();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            SetError(exception.Message);
+        }
+        catch (HttpRequestException)
+        {
+            SetError("LearnRealm could not reach the API. Check the API address and try again.");
+        }
+    }
+
+    private async Task UpdateRoleAsync(Guid userId, ChangeEventArgs eventArgs)
+    {
+        if (!Enum.TryParse<UserRole>(eventArgs.Value?.ToString(), out var role) || !Enum.IsDefined(role))
+        {
+            SetError("Choose a valid user role.");
+            return;
+        }
+
+        try
+        {
+            await Api.PutAsync("api/admin/users/" + userId + "/role", new UpdateUserRoleCommand(role));
+            await LoadUsersAsync();
+            _noticeIsError = false;
+            _notice = "User role updated.";
+        }
+        catch (LearnRealmApiException exception)
+        {
+            SetError(exception.Message);
+        }
+        catch (HttpRequestException)
+        {
+            SetError("LearnRealm could not reach the API. The role was not confirmed.");
+        }
+    }
+
+    private async Task ReviewAsync(ContentReviewSummary content, bool approve)
+    {
+        try
+        {
+            await Api.PostNoContentAsync(
+                $"api/admin/content/{content.Id}/review",
+                new { content.ContentType, Approve = approve });
+            _pending.Remove(content);
+            _noticeIsError = false;
+            _notice = approve ? $"Approved {content.Name}." : $"Declined {content.Name}.";
+        }
+        catch (LearnRealmApiException exception)
+        {
+            SetError(exception.Message);
+        }
+        catch (HttpRequestException)
+        {
+            SetError("LearnRealm could not reach the API. The review was not confirmed.");
+        }
+    }
+
+    private void SetError(string message)
+    {
+        _noticeIsError = true;
+        _notice = message;
+    }
+
+    private static string Initial(string name) => string.IsNullOrWhiteSpace(name)
+        ? "✦"
+        : name[..1].ToUpperInvariant();
+}

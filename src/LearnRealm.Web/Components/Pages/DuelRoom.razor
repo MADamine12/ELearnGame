@@ -1,0 +1,350 @@
+@page "/duels/{DuelId:guid}"
+@implements IAsyncDisposable
+@inject DuelRealtimeClient Realtime
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Live duel | LearnRealm</PageTitle>
+
+<a class="back-link" href="/duels">← Back to duel lobby</a>
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Connecting to the arena…</div>
+}
+else if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+else
+{
+    <section class="duel-room-heading">
+        <div><span class="eyebrow">Live duel · 5 rounds</span><h1>The arena</h1><p>Match ID <code>@DuelId</code> · Share this ID with your opponent.</p></div>
+        <div class="duel-live-label"><i></i> Connected</div>
+    </section>
+
+    @if (_duel?.Duel.Status == DuelStatus.Waiting)
+    {
+        <section class="waiting-arena panel">
+            <div class="waiting-rune">⚔</div>
+            <span class="eyebrow">The arena is ready</span>
+            <h2>Waiting for your opponent…</h2>
+            <p>Share the match ID above. The first question begins when both players join.</p>
+            <div class="waiting-pulse"><i></i><i></i><i></i></div>
+        </section>
+    }
+    else if (_duel?.Duel.Status == DuelStatus.Completed)
+    {
+        <section class="duel-result panel">
+            <span class="eyebrow">Duel complete</span>
+            <h2>@(_winnerId is null ? "It's a draw!" : _winnerId == _viewerId ? "Victory is yours!" : "Good game!")</h2>
+            <div class="duel-scoreboard">
+                <div><span>You</span><strong>@MyScore.ToString("N0")</strong></div>
+                <i>:</i>
+                <div><span>Opponent</span><strong>@OpponentScore.ToString("N0")</strong></div>
+            </div>
+            <a class="button button-primary" href="/duels">Return to lobby</a>
+        </section>
+    }
+    else
+    {
+        <section class="duel-score-strip">
+            <div><span class="score-avatar">Y</span><span>You</span><strong>@MyScore.ToString("N0")</strong></div>
+            <span class="score-vs">VS</span>
+            <div><span class="score-avatar opponent-avatar">?</span><span>Opponent</span><strong>@OpponentScore.ToString("N0")</strong></div>
+        </section>
+        @if (_question is null)
+        {
+            <section class="waiting-arena panel"><div class="waiting-rune">✦</div><h2>Round complete.</h2><p>Waiting for the next question…</p></section>
+        }
+        else
+        {
+            <div class="duel-round-meta"><span>Round @_question.RoundNumber of 5</span><span class="duel-timer">◷ @_remainingSeconds s</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width: @Math.Clamp((_question.RoundNumber - 1) * 20, 0, 100)%"></div></div>
+            <section class="question-card duel-question-card">
+                <span class="question-type">@_question.Type</span>
+                <h2>@_question.Prompt</h2>
+                @if (!_answerLocked)
+                {
+                    @if (_question.Type is QuestionType.MultipleChoice or QuestionType.TrueFalse)
+                    {
+                        <div class="answer-options" role="radiogroup" aria-label="Choose your answer">
+                            @foreach (var option in _question.Options)
+                            {
+                                <button type="button" class="answer-option @(_selectedOption == option.Id ? "is-selected" : "")"
+                                        aria-pressed="@(_selectedOption == option.Id)"
+                                        @onclick="() => _selectedOption = option.Id">
+                                    <span class="option-key">✦</span><span>@option.Text</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <label class="form-field"><span>Your answer</span><InputText @bind-Value="_textAnswer" placeholder="Type your answer…" /></label>
+                    }
+                    <button class="button button-primary button-full" disabled="@_submitting" @onclick="SubmitAsync">@(_submitting ? "Sending…" : "Lock in answer")</button>
+                }
+                else
+                {
+                    <div class="answer-feedback @(_ownAnswerCorrect == true ? "feedback-correct" : "feedback-wrong")" role="status">
+                        <span class="feedback-icon">@(_ownAnswerCorrect == true ? "✦" : "↻")</span>
+                        <div><strong>@(_ownAnswerCorrect == true ? "Correct answer!" : "Answer locked in")</strong><p>@(_opponentAnswered ? "Both answers are in. Advancing round…" : "Waiting for your opponent to answer.")</p></div>
+                    </div>
+                }
+            </section>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid DuelId { get; set; }
+
+    private DuelJoinResult? _duel;
+    private DuelQuestionForClient? _question;
+    private Guid? _selectedOption;
+    private Guid? _winnerId;
+    private Guid? _viewerId;
+    private string? _textAnswer;
+    private string? _error;
+    private bool _loading = true;
+    private bool _answerLocked;
+    private bool _opponentAnswered;
+    private bool? _ownAnswerCorrect;
+    private bool _submitting;
+    private bool _subscribed;
+    private int _remainingSeconds;
+    private int _playerOneScore;
+    private int _playerTwoScore;
+    private CancellationTokenSource? _timerCancellation;
+    private Task? _timerTask;
+    private int MyScore => _duel?.Duel.PlayerOneId == _viewerId ? _playerOneScore : _playerTwoScore;
+    private int OpponentScore => _duel?.Duel.PlayerOneId == _viewerId ? _playerTwoScore : _playerOneScore;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var session = await SessionStore.GetAsync();
+        if (session is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _viewerId = session.UserId;
+        SubscribeToEvents();
+        _loading = true;
+        try
+        {
+            ApplyJoinState(await Realtime.JoinAsync(DuelId));
+        }
+        catch (InvalidOperationException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Couldn't connect to the duel hub. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void SubscribeToEvents()
+    {
+        if (_subscribed)
+        {
+            return;
+        }
+
+        Realtime.DuelJoined += OnDuelJoined;
+        Realtime.DuelAnswerEvaluated += OnAnswerEvaluated;
+        Realtime.DuelRoundCompleted += OnRoundCompleted;
+        Realtime.DuelCompleted += OnDuelCompleted;
+        Realtime.OpponentAnsweredRound += OnOpponentAnswered;
+        Realtime.ConnectionError += OnConnectionError;
+        _subscribed = true;
+    }
+
+    private void OnDuelJoined(DuelJoinResult state) => InvokeAsync(() => ApplyJoinState(state));
+
+    private void OnAnswerEvaluated(DuelAnswerResult result) => InvokeAsync(() =>
+    {
+        _answerLocked = true;
+        _ownAnswerCorrect = result.IsCorrect;
+        _playerOneScore = result.PlayerOneScore;
+        _playerTwoScore = result.PlayerTwoScore;
+        StateHasChanged();
+    });
+
+    private void OnOpponentAnswered(int roundNumber) => InvokeAsync(() =>
+    {
+        if (_question?.RoundNumber == roundNumber)
+        {
+            _opponentAnswered = true;
+            StateHasChanged();
+        }
+    });
+
+    private void OnConnectionError(string message) => InvokeAsync(() =>
+    {
+        _error = message;
+        StateHasChanged();
+    });
+
+    private void OnRoundCompleted(DuelAnswerResult result) => InvokeAsync(() =>
+    {
+        ApplyAnswerState(result);
+        _question = result.NextQuestion;
+        if (_question is not null)
+        {
+            ResetForQuestion(_question);
+        }
+
+        StateHasChanged();
+    });
+
+    private void OnDuelCompleted(DuelAnswerResult result) => InvokeAsync(() =>
+    {
+        ApplyAnswerState(result);
+        _winnerId = result.WinnerId;
+        _duel = _duel is null ? null : _duel with { Duel = _duel.Duel with { Status = DuelStatus.Completed } };
+        _question = null;
+        StateHasChanged();
+    });
+
+    private void ApplyJoinState(DuelJoinResult state)
+    {
+        _duel = state;
+        _question = state.CurrentQuestion;
+        if (_question is not null)
+        {
+            ResetForQuestion(_question);
+        }
+
+        StateHasChanged();
+    }
+
+    private void ApplyAnswerState(DuelAnswerResult result)
+    {
+        _playerOneScore = result.PlayerOneScore;
+        _playerTwoScore = result.PlayerTwoScore;
+        _winnerId = result.WinnerId;
+    }
+
+    private void ResetForQuestion(DuelQuestionForClient question)
+    {
+        _selectedOption = null;
+        _textAnswer = null;
+        _answerLocked = false;
+        _opponentAnswered = false;
+        _ownAnswerCorrect = null;
+        StartTimer(Math.Max(1, (int)Math.Ceiling((question.DeadlineAtUtc - DateTime.UtcNow).TotalSeconds)));
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_question is null || _answerLocked || _submitting)
+        {
+            return;
+        }
+
+        _submitting = true;
+        _timerCancellation?.Cancel();
+        try
+        {
+            var result = await Realtime.SubmitAsync(
+                DuelId,
+                _question.RoundNumber,
+                new QuestionAnswerSubmission(_selectedOption, _textAnswer));
+            if (result.RoundCompleted)
+            {
+                if (result.Status == DuelStatus.Completed)
+                {
+                    OnDuelCompleted(result);
+                }
+                else
+                {
+                    OnRoundCompleted(result);
+                }
+            }
+            else
+            {
+                _answerLocked = true;
+                _ownAnswerCorrect = result.IsCorrect;
+                _playerOneScore = result.PlayerOneScore;
+                _playerTwoScore = result.PlayerTwoScore;
+            }
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "The answer couldn't be sent. Check your connection and try again.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void StartTimer(int seconds)
+    {
+        _timerCancellation?.Cancel();
+        _remainingSeconds = seconds;
+        _timerCancellation = new CancellationTokenSource();
+        _timerTask = RunTimerAsync(_timerCancellation.Token);
+    }
+
+    private async Task RunTimerAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (_remainingSeconds > 0)
+                {
+                    _remainingSeconds--;
+                }
+
+                await InvokeAsync(StateHasChanged);
+                if (_remainingSeconds == 0)
+                {
+                    await InvokeAsync(SubmitAsync);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Realtime.DuelJoined -= OnDuelJoined;
+        Realtime.DuelAnswerEvaluated -= OnAnswerEvaluated;
+        Realtime.DuelRoundCompleted -= OnRoundCompleted;
+        Realtime.DuelCompleted -= OnDuelCompleted;
+        Realtime.OpponentAnsweredRound -= OnOpponentAnswered;
+        Realtime.ConnectionError -= OnConnectionError;
+        _timerCancellation?.Cancel();
+        if (_timerTask is not null)
+        {
+            await _timerTask;
+        }
+
+        await Realtime.DisposeAsync();
+    }
+}

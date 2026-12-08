@@ -1,0 +1,121 @@
+.answer-stone {
+    display: grid;
+    width: clamp(94px, 17vw, 138px);
+    min-width: 64px;
+    min-height: 64px;
+    aspect-ratio: 1;
+    place-items: center;
+    padding: 8px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #39344e;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.stone-shape {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border: 0;
+    border-radius: 44% 56% 51% 49% / 52% 43% 57% 48%;
+    background: linear-gradient(145deg, #ffdb79, #f8b943);
+    box-shadow: 0 7px 0 #c88d36, 0 12px 20px rgba(71, 57, 34, .2);
+    transition: transform var(--lr-duration-fast, 160ms) var(--lr-ease-bouncy, ease),
+                background var(--lr-duration-normal, 280ms) ease,
+                box-shadow var(--lr-duration-normal, 280ms) ease;
+}
+
+.stone-spot {
+    position: absolute;
+    width: 11px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(195, 132, 42, .55);
+}
+
+.spot-one { top: 18%; left: 21%; transform: rotate(-24deg); }
+.spot-two { top: 28%; right: 17%; width: 8px; height: 7px; }
+.spot-three { bottom: 20%; left: 25%; width: 7px; height: 6px; }
+
+.stone-label {
+    z-index: 1;
+    display: flex;
+    min-width: 64%;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 11px;
+    border-radius: var(--lr-radius-pill, 999px);
+    background: linear-gradient(180deg, #fff2b5, #ffe28a);
+    box-shadow: 0 3px 0 rgba(207, 151, 59, .25);
+    font-family: var(--lr-font-game, sans-serif);
+    font-size: clamp(.9rem, 2vw, 1.15rem);
+    font-weight: 700;
+    line-height: 1.05;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.answer-stone:hover:not(:disabled) .stone-shape,
+.answer-stone-hover .stone-shape {
+    transform: translateY(-5px) rotate(-2deg) scale(1.05);
+    box-shadow: 0 10px 0 #c88d36, 0 17px 23px rgba(71, 57, 34, .2);
+}
+
+.answer-stone-selected .stone-shape {
+    transform: translateY(-4px) scale(1.04);
+    box-shadow: 0 7px 0 #c88d36, 0 0 0 5px rgba(108, 92, 231, .28), 0 15px 26px rgba(71, 57, 34, .2);
+}
+
+.answer-stone-correct .stone-shape {
+    background: linear-gradient(145deg, #91e39a, #59c87d);
+    box-shadow: 0 7px 0 #36965a, 0 0 28px rgba(89, 200, 125, .7);
+    animation: stone-correct-pop .55s var(--lr-ease-bouncy, ease) both;
+}
+
+.answer-stone-correct .stone-spot { background: rgba(40, 139, 73, .4); }
+
+.answer-stone-wrong .stone-shape {
+    background: linear-gradient(145deg, #ff9a91, #e65d67);
+    box-shadow: 0 7px 0 #b74451, 0 0 20px rgba(230, 93, 103, .35);
+    animation: stone-wrong-shake .42s ease-in-out 2, stone-wrong-fade 1.3s ease .9s forwards;
+}
+
+.answer-stone-wrong .stone-spot { background: rgba(153, 43, 58, .38); }
+.answer-stone:disabled { cursor: default; }
+.answer-stone:focus-visible { outline: 4px solid rgba(108, 92, 231, .6); outline-offset: 3px; }
+
+.stone-sparkle {
+    position: absolute;
+    z-index: 2;
+    color: #fffbe2;
+    font-size: 1.2rem;
+    text-shadow: 0 1px 5px rgba(61, 147, 80, .35);
+    animation: sparkle-pop .7s var(--lr-ease-bouncy, ease) both;
+}
+
+.sparkle-one { top: 5%; right: 8%; }
+.sparkle-two { bottom: 5%; left: 8%; animation-delay: 90ms; }
+
+@keyframes stone-correct-pop {
+    45% { transform: scale(1.16) rotate(3deg); }
+    100% { transform: scale(1); }
+}
+
+@keyframes stone-wrong-shake {
+    25% { transform: translateX(-6px) rotate(-5deg); }
+    75% { transform: translateX(6px) rotate(5deg); }
+}
+
+@keyframes stone-wrong-fade {
+    to { opacity: .25; transform: scale(.88); }
+}
+
+@keyframes sparkle-pop {
+    from { opacity: 0; transform: scale(.2) rotate(-35deg); }
+    to { opacity: 1; transform: scale(1) rotate(0); }
+}

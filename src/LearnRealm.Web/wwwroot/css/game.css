@@ -1,0 +1,120 @@
+:root {
+    /* LearnRealm landing palette */
+    --lr-navy: #171726;
+    --lr-navy-soft: #23233a;
+    --lr-purple: #6c5ce7;
+    --lr-purple-dark: #5142b5;
+    --lr-purple-soft: #dcd7ff;
+
+    /* Game world palette */
+    --lr-sky: #85c9ff;
+    --lr-sky-light: #dff4ff;
+    --lr-snow: #f8fcff;
+    --lr-ice: #b9e4f4;
+    --lr-mountain: #7da6cb;
+    --lr-mountain-dark: #4f7198;
+    --lr-pine: #3e7c62;
+    --lr-pine-dark: #27594a;
+    --lr-grass: #78bd72;
+    --lr-gold: #ffc95c;
+    --lr-gold-light: #ffe89a;
+    --lr-orange: #f69a45;
+    --lr-coral: #ef7d72;
+    --lr-green: #70c982;
+    --lr-red: #e65d67;
+    --lr-ink: #30304d;
+    --lr-white: #ffffff;
+
+    --lr-font-app: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --lr-font-game: Fredoka, "Baloo 2", system-ui, sans-serif;
+    --lr-radius-xs: 10px;
+    --lr-radius-sm: 16px;
+    --lr-radius-md: 22px;
+    --lr-radius-lg: 32px;
+    --lr-radius-pill: 999px;
+    --lr-shadow-soft: 0 10px 24px rgba(44, 49, 92, 0.14);
+    --lr-shadow-card: 0 18px 44px rgba(44, 49, 92, 0.18);
+    --lr-shadow-stone: 0 8px 0 #c08b38, 0 14px 22px rgba(80, 64, 35, 0.18);
+    --lr-duration-fast: 160ms;
+    --lr-duration-normal: 280ms;
+    --lr-duration-slow: 600ms;
+    --lr-ease-bouncy: cubic-bezier(.34, 1.56, .64, 1);
+    --lr-ease-soft: cubic-bezier(.22, 1, .36, 1);
+
+    --lr-surface: #ffffff;
+    --lr-surface-muted: #f4f6fb;
+    --lr-text: #30304d;
+    --lr-text-muted: #74758d;
+    --lr-border: rgba(75, 76, 118, 0.12);
+}
+
+[data-theme="dark"],
+.lr-theme-dark {
+    --lr-surface: #202039;
+    --lr-surface-muted: #292941;
+    --lr-text: #f7f7ff;
+    --lr-text-muted: #bdbdd1;
+    --lr-border: rgba(230, 230, 255, 0.13);
+}
+
+.lr-game {
+    font-family: var(--lr-font-game);
+    color: var(--lr-text);
+}
+
+.lr-game button,
+.lr-game input,
+.lr-game select,
+.lr-game textarea {
+    font-family: var(--lr-font-app);
+}
+
+.lr-gradient-headline {
+    background: linear-gradient(110deg, var(--lr-purple) 0%, #b86de0 48%, #f0a275 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.lr-card {
+    border: 1px solid var(--lr-border);
+    border-radius: var(--lr-radius-md);
+    background: var(--lr-surface);
+    box-shadow: var(--lr-shadow-card);
+}
+
+.lr-touch-target {
+    min-width: 64px;
+    min-height: 64px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --lr-duration-fast: 1ms;
+        --lr-duration-normal: 1ms;
+        --lr-duration-slow: 1ms;
+    }
+
+    .lr-game *,
+    .lr-game *::before,
+    .lr-game *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+@media (forced-colors: active) {
+    .lr-game button:focus-visible,
+    .lr-game a:focus-visible,
+    .lr-game [tabindex]:focus-visible {
+        outline: 3px solid CanvasText;
+        outline-offset: 3px;
+    }
+
+    .lr-game .answer-stone,
+    .lr-game .theme-chip {
+        border: 2px solid ButtonText;
+    }
+}

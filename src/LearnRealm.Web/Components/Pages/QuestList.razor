@@ -1,0 +1,90 @@
+@page "/worlds/{WorldId:guid}/quests"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Quests | LearnRealm</PageTitle>
+
+<a class="back-link" href="/worlds">← Back to worlds</a>
+<section class="page-heading compact-heading has-guide">
+    <div>
+        <span class="eyebrow">The path ahead</span>
+        <h1>World quests</h1>
+        <p>Choose a lesson and begin building your skills.</p>
+    </div>
+    <RealmGuide Message="Pick a stepping stone!" Label="Quest guide" Color="#55b99b" Body="MonsterBody.Round" />
+</section>
+
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Finding your quests…</div>
+}
+else if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+else if (_quests.Count == 0)
+{
+    <div class="empty-state"><span class="empty-icon">✧</span><h2>This world is still being built.</h2><p>New quests will appear here when the teacher publishes them.</p></div>
+}
+else
+{
+    <div class="quest-path">
+        @foreach (var (quest, index) in _quests.Select((quest, index) => (quest, index)))
+        {
+            <article class="quest-row">
+                <span class="quest-step @(quest.IsUnlocked ? "step-open" : "step-locked")">@(quest.IsUnlocked ? $"{index + 1:00}" : "⌑")</span>
+                <div class="quest-row-copy">
+                    <span class="world-subject">@quest.Difficulty · Quest @(index + 1)</span>
+                    <h2>@quest.Name</h2>
+                    <p>@quest.Description</p>
+                </div>
+                @if (quest.IsUnlocked)
+                {
+                    <a class="button button-outline" href="/quests/@quest.Id">Start quest <span aria-hidden="true">→</span></a>
+                }
+                else
+                {
+                    <span class="locked-note">Locked</span>
+                }
+            </article>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid WorldId { get; set; }
+
+    private List<QuestSummary> _quests = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _quests = (await Api.GetAsync<IReadOnlyList<QuestSummary>>(
+                $"api/worlds/{WorldId}/quests")).ToList();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

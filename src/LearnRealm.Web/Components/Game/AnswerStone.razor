@@ -1,0 +1,38 @@
+@namespace LearnRealm.Web.Components.Game
+
+<button type="button"
+        class="answer-stone answer-stone-@State.ToString().ToLowerInvariant()"
+        aria-label="@AccessibleLabel"
+        aria-pressed="@(State is AnswerStoneState.Selected or AnswerStoneState.Correct)"
+        aria-keyshortcuts="Enter Space"
+        disabled="@Disabled"
+        style="@PositionStyle"
+        @onclick="OnSelect">
+    <span class="stone-shape" aria-hidden="true">
+        <i class="stone-spot spot-one"></i>
+        <i class="stone-spot spot-two"></i>
+        <i class="stone-spot spot-three"></i>
+        @if (State == AnswerStoneState.Correct)
+        {
+            <i class="stone-sparkle sparkle-one">✦</i>
+            <i class="stone-sparkle sparkle-two">✧</i>
+        }
+        <span class="stone-label">@Text</span>
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter] public AnswerStoneState State { get; set; } = AnswerStoneState.Idle;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnSelect { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
+    [Parameter] public string? PositionStyle { get; set; }
+
+    private string AccessibleLabel => AriaLabel ?? (State switch
+    {
+        AnswerStoneState.Correct => $"{Text}, correct answer",
+        AnswerStoneState.Wrong => $"{Text}, incorrect answer",
+        _ => Text
+    });
+}

@@ -1,0 +1,150 @@
+@page "/leaderboard"
+@implements IAsyncDisposable
+@inject LearnRealmApiClient Api
+@inject LeaderboardRealtimeClient Realtime
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Leaderboard | LearnRealm</PageTitle>
+
+<section class="page-heading leaderboard-heading">
+    <div><span class="eyebrow">A little friendly rivalry</span><h1>Realm leaderboard</h1><p>Celebrate the learners leveling up across LearnRealm.</p></div>
+    <RealmGuide Message="Cheer each other on!" Label="Leaderboard guide" Color="#61b2e8" Body="MonsterBody.Blob" />
+    <span class="live-pill"><i></i> Live</span>
+</section>
+
+<div class="leaderboard-controls">
+    <div class="tabs" role="tablist" aria-label="Leaderboard period">
+        <button class="@(_period == LeaderboardPeriod.Weekly ? "is-active" : "")" role="tab" aria-selected="@(_period == LeaderboardPeriod.Weekly)" @onclick="() => ChangePeriodAsync(LeaderboardPeriod.Weekly)">This week</button>
+        <button class="@(_period == LeaderboardPeriod.AllTime ? "is-active" : "")" role="tab" aria-selected="@(_period == LeaderboardPeriod.AllTime)" @onclick="() => ChangePeriodAsync(LeaderboardPeriod.AllTime)">All time</button>
+    </div>
+    <label class="filter-toggle"><input type="checkbox" @bind="_friendsOnly" @bind:after="RefreshAsync" /> Friends</label>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Gathering the standings…</div>
+}
+else if (_rows.Count == 0)
+{
+    <div class="empty-state"><span class="empty-icon">✦</span><h2>You're the first on the board.</h2><p>Complete quests to make your mark.</p></div>
+}
+else
+{
+    <section class="leaderboard-panel panel" aria-label="Leaderboard standings">
+        @foreach (var row in _rows)
+        {
+            <article class="leaderboard-row @(row.Rank <= 3 ? $"rank-{row.Rank}" : "")">
+                <span class="rank-number">@RankLabel(row.Rank)</span>
+                <span class="leader-avatar">@Initial(row.DisplayName)</span>
+                <div class="leader-name"><strong>@row.DisplayName</strong><small>@(row.UserId == _viewerId ? "That's you" : "LearnRealm adventurer")</small></div>
+                <span class="leader-xp">✦ @row.ExperiencePoints.ToString("N0") <small>XP</small></span>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    private List<LeaderboardRow> _rows = [];
+    private LeaderboardPeriod _period = LeaderboardPeriod.Weekly;
+    private Guid? _viewerId;
+    private bool _friendsOnly;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = await SessionStore.GetAsync();
+        if (session is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _viewerId = session.UserId;
+        Realtime.Changed += OnLeaderboardChanged;
+        Realtime.ConnectionError += OnConnectionError;
+        await RefreshAsync();
+    }
+
+    private async Task ChangePeriodAsync(LeaderboardPeriod period)
+    {
+        _period = period;
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _rows = (await Realtime.JoinAsync(_period, _friendsOnly)).ToList();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnLeaderboardChanged() => InvokeAsync(async () =>
+    {
+        try
+        {
+            var query = $"api/leaderboards?period={_period}&friendsOnly={_friendsOnly.ToString().ToLowerInvariant()}&limit=50";
+            _rows = (await Api.GetAsync<IReadOnlyList<LeaderboardRow>>(query)).ToList();
+            StateHasChanged();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+            StateHasChanged();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "The live standings couldn't be refreshed.";
+            StateHasChanged();
+        }
+    });
+
+    private void OnConnectionError(string message) => InvokeAsync(() =>
+    {
+        _error = message;
+        StateHasChanged();
+    });
+
+    private static string RankLabel(int rank) => rank switch
+    {
+        1 => "♛",
+        2 => "Ⅱ",
+        3 => "Ⅲ",
+        _ => rank.ToString()
+    };
+
+    private static string Initial(string name) => string.IsNullOrWhiteSpace(name)
+        ? "✦"
+        : name[..1].ToUpperInvariant();
+
+    public async ValueTask DisposeAsync()
+    {
+        Realtime.Changed -= OnLeaderboardChanged;
+        Realtime.ConnectionError -= OnConnectionError;
+        await Realtime.DisposeAsync();
+    }
+}

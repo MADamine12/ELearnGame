@@ -1,0 +1,221 @@
+@page "/ui-gallery"
+
+<PageTitle>Game UI Gallery | LearnRealm</PageTitle>
+
+<section class="gallery lr-game @(_darkTheme ? "lr-theme-dark" : "")" aria-labelledby="gallery-title">
+    <header class="gallery-header">
+        <div>
+            <span class="gallery-eyebrow">LearnRealm game kit</span>
+            <h1 id="gallery-title" class="lr-gradient-headline">UI Gallery</h1>
+            <p>Reusable colors, type, surfaces and future game component previews.</p>
+        </div>
+        <button type="button"
+                class="theme-toggle lr-touch-target"
+                aria-pressed="@_darkTheme"
+                @onclick="ToggleTheme">
+            <span aria-hidden="true">@(_darkTheme ? "☀" : "☾")</span>
+            @(_darkTheme ? "Light" : "Dark")
+        </button>
+    </header>
+
+    <section class="gallery-section" aria-labelledby="palette-title">
+        <div class="section-title">
+            <span>01</span>
+            <h2 id="palette-title">Palette</h2>
+        </div>
+        <div class="swatch-grid">
+            <div class="swatch"><i style="background:#171726"></i><strong>Navy</strong><code>#171726</code></div>
+            <div class="swatch"><i style="background:#6C5CE7"></i><strong>Purple</strong><code>#6C5CE7</code></div>
+            <div class="swatch"><i style="background:#85C9FF"></i><strong>Sky</strong><code>#85C9FF</code></div>
+            <div class="swatch"><i style="background:#FFC95C"></i><strong>Gold</strong><code>#FFC95C</code></div>
+            <div class="swatch"><i style="background:#70C982"></i><strong>Green</strong><code>#70C982</code></div>
+            <div class="swatch"><i style="background:#EF7D72"></i><strong>Coral</strong><code>#EF7D72</code></div>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="type-title">
+        <div class="section-title">
+            <span>02</span>
+            <h2 id="type-title">Typography</h2>
+        </div>
+        <div class="type-grid">
+            <article class="lr-card type-card">
+                <span class="type-label">Fredoka · game</span>
+                <strong class="game-type">A brave little answer!</strong>
+            </article>
+            <article class="lr-card type-card">
+                <span class="type-label">Inter · app</span>
+                <strong class="app-type">Dashboard UI stays clear</strong>
+            </article>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="surface-title">
+        <div class="section-title">
+            <span>03</span>
+            <h2 id="surface-title">Surfaces</h2>
+        </div>
+        <div class="surface-grid">
+            <article class="lr-card preview-card">
+                <span class="preview-icon" aria-hidden="true">✦</span>
+                <strong>Rounded card</strong>
+                <small>Soft game UI surface</small>
+            </article>
+            <article class="pill-preview">
+                <span aria-hidden="true">♥</span>
+                <strong>3</strong>
+            </article>
+            <button type="button" class="lr-touch-target stone-preview" aria-label="Preview gold answer stone">
+                <span>42</span>
+            </button>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="motion-title">
+        <div class="section-title">
+            <span>04</span>
+            <h2 id="motion-title">Motion &amp; accessibility</h2>
+        </div>
+        <div class="motion-note lr-card">
+            <span class="bouncy-dot" aria-hidden="true"></span>
+            <div>
+                <strong>Bouncy, squash and stretch</strong>
+                <p>Transform-only motion honors <code>prefers-reduced-motion</code>.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="monsters-title">
+        <div class="section-title">
+            <span>05</span>
+            <h2 id="monsters-title">Monster catalog</h2>
+        </div>
+        <div class="monster-grid">
+            @foreach (var monster in MonsterCatalog.All)
+            {
+                <article class="lr-card monster-card">
+                    <MonsterSvg Color="@monster.Color"
+                                Body="@monster.Body"
+                                Mood="@(monster.Id == "ember" ? MonsterMood.Happy : MonsterMood.Idle)"
+                                EyeCount="@monster.EyeCount"
+                                HasHorns="@monster.HasHorns"
+                                Size="MonsterSize.Small"
+                                BlinkDelayMs="@(MonsterCatalog.All.ToList().IndexOf(monster) * 700)"
+                                AriaLabel="@($"{monster.Name}, {monster.Personality} monster")" />
+                    <strong>@monster.Name</strong>
+                    <small>@monster.Body · @monster.EyeCount eyes</small>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="scene-title">
+        <div class="section-title">
+            <span>06</span>
+            <h2 id="scene-title">World themes</h2>
+        </div>
+        <div class="theme-picker" role="group" aria-label="Choose a world theme">
+            @foreach (var theme in Enum.GetValues<SceneTheme>())
+            {
+                <button type="button"
+                        class="theme-chip @(_sceneTheme == theme ? "is-active" : "")"
+                        aria-pressed="@(_sceneTheme == theme)"
+                        @onclick="() => _sceneTheme = theme">
+                    @ThemeLabel(theme)
+                </button>
+            }
+        </div>
+        <div class="scene-preview" id="scene-theme-preview">
+            <SceneBackground Theme="@_sceneTheme" />
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="battle-pieces-title">
+        <div class="section-title">
+            <span>07</span>
+            <h2 id="battle-pieces-title">Battle pieces</h2>
+        </div>
+        <div class="battle-preview">
+            <div class="battle-preview-boss">
+                <BossMonster CurrentHp="3" MaxHp="5" Reaction="BossReaction.Roar" />
+            </div>
+            <div class="battle-preview-player">
+                <PlayerMonster HopToStone="@_hopToStone" />
+                <button type="button" class="demo-hop" @onclick="HopPlayer">Try a hop</button>
+            </div>
+        </div>
+        <div class="stone-state-grid" aria-label="Answer stone state previews">
+            <div><AnswerStone Text="B" State="AnswerStoneState.Idle" /><small>Idle</small></div>
+            <div><AnswerStone Text="42" State="AnswerStoneState.Hover" /><small>Hover</small></div>
+            <div><AnswerStone Text="Selected" State="AnswerStoneState.Selected" /><small>Selected</small></div>
+            <div><AnswerStone Text="Correct" State="AnswerStoneState.Correct" /><small>Correct</small></div>
+            <div><AnswerStone Text="Wrong" State="AnswerStoneState.Wrong" /><small>Wrong</small></div>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="hud-title">
+        <div class="section-title">
+            <span>08</span>
+            <h2 id="hud-title">Quest HUD &amp; feedback</h2>
+        </div>
+        <div class="hud-preview">
+            <QuestHud Hearts="4"
+                      MaximumHearts="5"
+                      Level="7"
+                      ExperienceIntoLevel="245"
+                      ExperienceToNextLevel="155"
+                      Coins="320"
+                      Streak="3" />
+            <div class="toast-preview">
+                <FeedbackToast Visible="true" Message="Great!" Kind="FeedbackKind.Great" />
+                <FeedbackToast Visible="true" Message="Oops!" Kind="FeedbackKind.Oops" />
+                <FeedbackToast Visible="true" Message="Combo x3!" Kind="FeedbackKind.Combo" />
+            </div>
+        </div>
+        <div class="celebration-preview">
+            <button type="button" class="demo-hop" @onclick="ReplayCelebration">Replay celebration</button>
+            <div class="celebration-sandbox" aria-hidden="true">
+                <ConfettiBurst Active="@_celebrationPreview" FullScreen="false" Count="34" />
+                <Sparkles Active="@_celebrationPreview" Count="16" />
+                <span>LEVEL UP!</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="gallery-section" aria-labelledby="map-nodes-title">
+        <div class="section-title">
+            <span>09</span>
+            <h2 id="map-nodes-title">World map nodes</h2>
+        </div>
+        <div class="map-node-preview">
+            <WorldMapNode Name="Cloudberry Cove" Subject="Science" Description="A completed world" Glyph="⚗"
+                          State="WorldMapNodeState.Completed" Href="/worlds" />
+            <WorldMapNode Name="Codewood Forest" Subject="Programming" Description="Your next adventure" Glyph="⌘"
+                          State="WorldMapNodeState.Unlocked" IsCurrent="true" ShowMascot="true" Href="/worlds" />
+            <WorldMapNode Name="Frostpeak" Subject="Math" Description="Face the guardian" Glyph="∑"
+                          State="WorldMapNodeState.Boss" IsBoss="true" Href="/worlds" />
+            <WorldMapNode Name="Starfall" Subject="History" Description="Keep exploring to unlock" Glyph="⌛"
+                          State="WorldMapNodeState.Locked" />
+        </div>
+    </section>
+</section>
+
+@code {
+    private bool _darkTheme;
+    private bool _celebrationPreview;
+    private int _hopToStone = -1;
+    private SceneTheme _sceneTheme = SceneTheme.Snow;
+
+    private void ToggleTheme() => _darkTheme = !_darkTheme;
+    private void HopPlayer() => _hopToStone = (_hopToStone + 1) % 5;
+    private void ReplayCelebration() => _celebrationPreview = !_celebrationPreview;
+    private static string ThemeLabel(SceneTheme theme) => theme switch
+    {
+        SceneTheme.Snow => "Snow",
+        SceneTheme.Forest => "Forest",
+        SceneTheme.Desert => "Desert",
+        SceneTheme.Space => "Space",
+        SceneTheme.Candy => "Candy",
+        _ => theme.ToString()
+    };
+}

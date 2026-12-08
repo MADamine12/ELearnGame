@@ -1,0 +1,49 @@
+@namespace LearnRealm.Web.Components.Game
+
+<div class="player-monster" aria-label="Your monster">
+    <div @key="_hopVersion"
+         class="player-hop @(_hopVersion > 0 ? "is-hopping" : "")"
+         style="--hop-x:@HopOffsetX">
+        <MonsterSvg Color="@Color"
+                    Body="@Body"
+                    Mood="@Mood"
+                    EyeCount="@EyeCount"
+                    Size="Size"
+                    AriaLabel="@AriaLabel" />
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Name))
+    {
+        <span class="player-name">@Name</span>
+    }
+</div>
+
+@code {
+    private int _lastHopToStone = -1;
+    private int _hopVersion;
+
+    [Parameter] public int HopToStone { get; set; } = -1;
+    [Parameter] public string Color { get; set; } = "#8a71df";
+    [Parameter] public MonsterBody Body { get; set; } = MonsterBody.Blob;
+    [Parameter] public MonsterMood Mood { get; set; } = MonsterMood.Happy;
+    [Parameter] public int EyeCount { get; set; } = 2;
+    [Parameter] public MonsterSize Size { get; set; } = MonsterSize.Medium;
+    [Parameter] public string Name { get; set; } = "You";
+    [Parameter] public string AriaLabel { get; set; } = "Purple player monster";
+
+    private string HopOffsetX => HopToStone switch
+    {
+        0 or 1 => "-30px",
+        3 or 4 => "30px",
+        _ => "0px"
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (HopToStone != -1 && HopToStone != _lastHopToStone)
+        {
+            _hopVersion++;
+        }
+
+        _lastHopToStone = HopToStone;
+    }
+}

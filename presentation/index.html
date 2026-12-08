@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>LearnRealm – Présentation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--bg:#0a0d1f;--c1:#7c5cff;--c2:#22d3ee;--c3:#f472b6;--c4:#fbbf24;--text:#e8ebff;--muted:#9aa3d6}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;overflow:hidden}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);perspective:1400px}
+  /* animated background */
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;animation:float 18s ease-in-out infinite}
+  .b1{width:46vw;height:46vw;background:var(--c1);top:-12vw;left:-10vw}
+  .b2{width:40vw;height:40vw;background:var(--c2);bottom:-14vw;right:-8vw;animation-delay:-6s}
+  .b3{width:30vw;height:30vw;background:var(--c3);top:30vh;left:45vw;opacity:.25;animation-delay:-11s}
+  @keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(6vw,4vh) scale(1.12)}66%{transform:translate(-4vw,8vh) scale(.92)}}
+  canvas{position:fixed;inset:0;z-index:1;pointer-events:none}
+  .grid-bg{position:fixed;inset:0;z-index:1;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(circle at center,#000 20%,transparent 75%)}
+
+  /* slides */
+  .slide{position:absolute;inset:0;z-index:2;padding:9vh 9vw 10vh;display:flex;flex-direction:column;justify-content:center;
+    opacity:0;visibility:hidden;transform-style:preserve-3d;transform:translate3d(10vw,0,-160px) rotateY(-16deg) scale(.94);transition:opacity .65s ease,transform .7s cubic-bezier(.2,.8,.2,1),visibility .65s}
+  .slide.active{opacity:1;visibility:visible;transform:translate3d(0,0,0) rotateY(0deg) scale(1)}
+  .slide.past{transform:translate3d(-10vw,0,-160px) rotateY(16deg) scale(.94)}
+  .slide .a{opacity:0;transform:translateY(28px);}
+  .slide.active .a{animation:rise .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*.12s + .25s)}
+  @keyframes rise{to{opacity:1;transform:none}}
+
+  .tag{display:inline-block;font-size:1.05vw;letter-spacing:.25em;text-transform:uppercase;color:var(--c2);margin-bottom:1.6vh;
+    padding:.6vh 1.1vw;border:1px solid #22d3ee55;border-radius:99px;background:#22d3ee14;width:max-content}
+  h1{font-size:8vw;font-weight:800;letter-spacing:-.03em;line-height:1;
+    background:linear-gradient(100deg,var(--c2),var(--c1),var(--c3),var(--c2));background-size:250% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+  @keyframes shine{to{background-position:250% 0}}
+  h2{font-size:3.6vw;font-weight:800;letter-spacing:-.02em;margin-bottom:3.5vh}
+  h2 em{font-style:normal;background:linear-gradient(90deg,var(--c2),var(--c1));-webkit-background-clip:text;background-clip:text;color:transparent}
+  p,li{font-size:1.8vw;line-height:1.55;color:var(--text)}
+  .sub{font-size:2.3vw;color:var(--muted);margin-top:2.5vh;font-weight:300}
+  .chips{display:flex;gap:1vw;flex-wrap:wrap;margin-top:5vh}
+  .chip{font-size:1.3vw;padding:1vh 1.4vw;border-radius:99px;background:#ffffff10;border:1px solid #ffffff22;color:var(--muted)}
+  ul{list-style:none;padding:0}
+  li{position:relative;padding-left:2.6vw;margin:1.8vh 0}
+  li::before{content:"";position:absolute;left:0;top:1.1vw;width:.9vw;height:.9vw;border-radius:50%;background:linear-gradient(135deg,var(--c2),var(--c1));box-shadow:0 0 14px var(--c2)}
+  b{color:var(--c4);font-weight:600}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw}
+  .cards.two{grid-template-columns:repeat(2,1fr)}
+  .card{position:relative;padding:3vh 1.8vw;border-radius:20px;background:linear-gradient(160deg,#ffffff14,#ffffff06);
+    border:1px solid #ffffff22;backdrop-filter:blur(8px);transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .35s}
+  .card:hover{transform:perspective(800px) rotateX(6deg) rotateY(-6deg) translateY(-8px) translateZ(18px);border-color:var(--c2);box-shadow:0 18px 50px #22d3ee22}
+  .card .ic{font-size:2.8vw;margin-bottom:1vh;display:block}
+  .card h3{font-size:1.75vw;margin-bottom:.8vh;color:#fff}
+  .card span{font-size:1.25vw;color:var(--muted);line-height:1.45;display:block}
+
+  .flow{display:flex;align-items:center;gap:1.2vw;flex-wrap:wrap;margin:1.5vh 0}
+  .node{padding:2.2vh 1.6vw;border-radius:16px;font-size:1.5vw;background:#7c5cff26;border:1px solid var(--c1);text-align:center;
+    box-shadow:0 0 30px #7c5cff33}
+  .node small{display:block;font-size:1vw;color:var(--muted);margin-top:.4vh}
+  .node.hl{background:#22d3ee22;border-color:var(--c2);box-shadow:0 0 30px #22d3ee44;animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 55px #22d3ee88;transform:scale(1.04)}}
+  .arr{font-size:2.2vw;color:var(--c2);animation:nudge 1.4s ease-in-out infinite}
+  @keyframes nudge{50%{transform:translateX(8px)}}
+
+  /* XP bars */
+  .bars{display:grid;gap:2.2vh;margin-top:1vh}
+  .bar{display:grid;grid-template-columns:13vw 1fr 9vw;gap:1.4vw;align-items:center;font-size:1.6vw}
+  .track{height:2.6vh;background:#ffffff14;border-radius:99px;overflow:hidden}
+  .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--c2),var(--c1))}
+  .slide.active .fill{animation:grow 1.4s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*.15s + .6s)}
+  @keyframes grow{to{width:var(--w)}}
+  .bar .xp{color:var(--c4);font-weight:700;text-align:right}
+
+  table{border-collapse:separate;border-spacing:0 1.2vh;width:100%;font-size:1.6vw}
+  th{color:var(--muted);text-align:left;font-weight:500;padding:0 1.5vw;font-size:1.2vw;letter-spacing:.1em;text-transform:uppercase}
+  td{background:#ffffff0d;padding:1.6vh 1.5vw}
+  td:first-child{border-radius:12px 0 0 12px}td:last-child{border-radius:0 12px 12px 0}
+  .pill{padding:.4vh 1vw;border-radius:99px;font-size:1.3vw;font-weight:600}
+  .p-b{background:#22c55e26;color:#4ade80}.p-e{background:#22d3ee26;color:#22d3ee}.p-m{background:#fbbf2426;color:#fbbf24}
+  .p-h{background:#f472b626;color:#f472b6}.p-x{background:#ef444426;color:#f87171}
+  .total{margin-top:3vh;font-size:2.2vw}
+  .total .num{font-size:3.4vw;font-weight:800;color:var(--c4)}
+  .note{font-size:1.1vw;color:var(--muted);margin-top:1.5vh}
+  code{font-family:ui-monospace,Menlo,monospace;background:#00000066;border:1px solid #ffffff22;padding:.3vh .8vw;border-radius:8px;color:#4ade80;font-size:.9em}
+
+  /* chrome */
+  .progress{position:fixed;top:0;left:0;height:4px;width:0;z-index:10;background:linear-gradient(90deg,var(--c2),var(--c1),var(--c3));transition:width .5s;box-shadow:0 0 14px var(--c2)}
+  .logo{position:fixed;top:3vh;left:3vw;z-index:10;font-weight:800;font-size:1.4vw;letter-spacing:.02em}
+  .logo i{font-style:normal;color:var(--c2)}
+  .nav{position:fixed;bottom:3vh;right:3vw;z-index:10;display:flex;align-items:center;gap:1vw;font-size:1.1vw;color:var(--muted)}
+  .nav button{all:unset;cursor:pointer;width:2.8vw;height:2.8vw;border-radius:50%;display:grid;place-items:center;background:#ffffff14;border:1px solid #ffffff22;color:#fff;transition:.25s}
+  .nav button:hover{background:var(--c1);transform:scale(1.1)}
+  .dots{position:fixed;bottom:3.6vh;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:.7vw}
+  .dots span{width:.6vw;height:.6vw;border-radius:50%;background:#ffffff33;cursor:pointer;transition:.3s}
+  .dots span.on{background:var(--c2);width:2vw;border-radius:99px}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grid-bg"></div>
+<canvas id="fx"></canvas>
+<div class="progress" id="prog"></div>
+<div class="logo">Learn<i>Realm</i></div>
+
+<!-- 1 -->
+<section class="slide active">
+  <span class="tag a" style="--i:0">Apprentissage ludique · propulsé par l'IA</span>
+  <h1 class="a" style="--i:1">LearnRealm</h1>
+  <p class="sub a" style="--i:2">Les enseignants créent le contenu. L'IA calibre le défi.</p>
+  <div class="chips a" style="--i:3"><span class="chip">ASP.NET Core</span><span class="chip">Blazor</span><span class="chip">SQL Server</span><span class="chip">SignalR</span><span class="chip">Docker</span><span class="chip">Groq AI</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Le problème</span>
+  <h2 class="a" style="--i:1">Apprendre paraît <em>monotone</em>, noter reste <em>manuel</em></h2>
+  <ul>
+    <li class="a" style="--i:2">Les étudiants perdent leur motivation avec les exercices classiques</li>
+    <li class="a" style="--i:3">Les enseignants perdent du temps à fixer la difficulté et les points de chaque question</li>
+    <li class="a" style="--i:4">Des récompenses incohérentes donnent un sentiment d'injustice</li>
+  </ul>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">La solution</span>
+  <h2 class="a" style="--i:1">Un univers de jeu pour <em>chaque matière</em></h2>
+  <div class="flow a" style="--i:2">
+    <div class="node">🌍 Monde</div><div class="arr">→</div>
+    <div class="node">🗺️ Quête</div><div class="arr">→</div>
+    <div class="node">❓ Questions</div><div class="arr">→</div>
+    <div class="node hl">⭐ XP &amp; Récompenses</div>
+  </div>
+  <ul>
+    <li class="a" style="--i:3">XP, niveaux, pièces, cœurs, séries, succès et certificats</li>
+    <li class="a" style="--i:4">Des duels et classements en direct stimulent l'engagement</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Utilisateurs</span>
+  <h2 class="a" style="--i:1">Trois <em>rôles</em></h2>
+  <div class="cards">
+    <div class="card a" style="--i:2"><span class="ic">🎓</span><h3>Étudiant</h3><span>Explore les mondes, répond aux questions, gagne des XP et des pièces, achète des objets, défie ses amis.</span></div>
+    <div class="card a" style="--i:3"><span class="ic">🧑‍🏫</span><h3>Enseignant</h3><span>Crée des mondes et des questions. L'IA gère la difficulté et les points. Suit les statistiques de classe.</span></div>
+    <div class="card a" style="--i:4"><span class="ic">🛡️</span><h3>Administrateur</h3><span>Gère les utilisateurs et les rôles, et approuve les contenus avant leur publication.</span></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Expérience de jeu</span>
+  <h2 class="a" style="--i:1">Conçu pour donner envie de <em>revenir</em></h2>
+  <div class="cards">
+    <div class="card a" style="--i:2"><span class="ic">⚡</span><h3>XP &amp; Niveaux</h3><span>Les niveaux débloquent de nouveaux mondes et quêtes.</span></div>
+    <div class="card a" style="--i:3"><span class="ic">❤️</span><h3>Cœurs &amp; Séries</h3><span>Les erreurs coûtent des cœurs ; la régularité est récompensée.</span></div>
+    <div class="card a" style="--i:4"><span class="ic">🐉</span><h3>Combats de Boss</h3><span>Quêtes chronométrées avec barre de vie du boss.</span></div>
+    <div class="card a" style="--i:5"><span class="ic">⚔️</span><h3>Duels en direct</h3><span>Matchs 1v1 en temps réel via SignalR.</span></div>
+    <div class="card a" style="--i:6"><span class="ic">🛒</span><h3>Boutique &amp; Bonus</h3><span>Dépensez vos pièces en bonus comme Double XP.</span></div>
+    <div class="card a" style="--i:7"><span class="ic">🔁</span><h3>Répétition espacée</h3><span>Planifie la révision des quêtes précédentes.</span></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Nouveauté</span>
+  <h2 class="a" style="--i:1">Création de contenu <em>pilotée par l'IA</em></h2>
+  <div class="flow a" style="--i:2">
+    <div class="node">L'enseignant crée<br><b>un Monde</b></div><div class="arr">→</div>
+    <div class="node">L'enseignant rédige<br><b>une Question</b></div><div class="arr">→</div>
+    <div class="node hl">Groq LLM évalue<br><b>la difficulté</b></div><div class="arr">→</div>
+    <div class="node">Le serveur attribue<br><b>les XP</b></div>
+  </div>
+  <ul>
+    <li class="a" style="--i:3">Aucune saisie manuelle de difficulté ou de points — zéro friction</li>
+    <li class="a" style="--i:4">La quête du monde est créée automatiquement</li>
+    <li class="a" style="--i:5">Difficulté de quête = moyenne · XP de quête = somme des XP</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Récompenses</span>
+  <h2 class="a" style="--i:1">Difficulté → <em>XP</em></h2>
+  <div class="bars">
+    <div class="bar a" style="--i:2"><span>Débutant</span><div class="track"><div class="fill" style="--w:10%;--i:2"></div></div><span class="xp">10 XP</span></div>
+    <div class="bar a" style="--i:3"><span>Facile</span><div class="track"><div class="fill" style="--w:20%;--i:3"></div></div><span class="xp">20 XP</span></div>
+    <div class="bar a" style="--i:4"><span>Moyen</span><div class="track"><div class="fill" style="--w:40%;--i:4"></div></div><span class="xp">40 XP</span></div>
+    <div class="bar a" style="--i:5"><span>Difficile</span><div class="track"><div class="fill" style="--w:70%;--i:5"></div></div><span class="xp">70 XP</span></div>
+    <div class="bar a" style="--i:6"><span>Expert</span><div class="track"><div class="fill" style="--w:100%;--i:6"></div></div><span class="xp">100 XP</span></div>
+  </div>
+  <p class="note a" style="--i:7">Pièces = XP ÷ 5 · Si l'IA est indisponible, la question passe par défaut en Moyen.</p>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Exemple</span>
+  <h2 class="a" style="--i:1">Grammar <em>Galaxy</em></h2>
+  <table class="a" style="--i:2">
+    <tr><th>Question</th><th>Difficulté IA</th><th>XP</th></tr>
+    <tr><td>She ___ to school every day.</td><td><span class="pill p-b">Débutant</span></td><td>10</td></tr>
+    <tr><td>Yesterday, I ___ (eat) pizza.</td><td><span class="pill p-e">Facile</span></td><td>20</td></tr>
+    <tr><td>Antonym of “benevolent”?</td><td><span class="pill p-h">Difficile</span></td><td>70</td></tr>
+  </table>
+  <p class="total a" style="--i:3">Total de la quête : <span class="num" data-count="100">0</span> XP · <span class="num" data-count="20">0</span> pièces</p>
+  <p class="note a" style="--i:4">Valeurs illustratives — les notes réelles proviennent de l'IA.</p>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Architecture</span>
+  <h2 class="a" style="--i:1">Simple, <em>en couches</em>, conteneurisée</h2>
+  <div class="flow a" style="--i:2">
+    <div class="node">Blazor Web<small>:8081</small></div><div class="arr">→</div>
+    <div class="node hl">API ASP.NET Core<small>JWT · SignalR · :8080</small></div><div class="arr">→</div>
+    <div class="node">SQL Server<small>EF Core</small></div>
+  </div>
+  <div class="flow a" style="--i:3">
+    <div class="node hl">API</div><div class="arr">→</div>
+    <div class="node">Groq Chat API<small>llama-3.3-70b</small></div>
+  </div>
+  <ul>
+    <li class="a" style="--i:4">Domain · Application · Infrastructure · Api · Web</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Fiabilité</span>
+  <h2 class="a" style="--i:1">Sécurité &amp; <em>qualité</em></h2>
+  <div class="cards two">
+    <div class="card a" style="--i:2"><span class="ic">🔐</span><h3>Authentification</h3><span>JWT, autorisation par rôles, mots de passe stricts et verrouillage de compte.</span></div>
+    <div class="card a" style="--i:3"><span class="ic">🧪</span><h3>Équité</h3><span>Réponses validées côté serveur et jamais envoyées aux étudiants. Contrôles anti-triche.</span></div>
+    <div class="card a" style="--i:4"><span class="ic">✅</span><h3>Modération</h3><span>L'administrateur valide le contenu des enseignants avant sa mise en ligne.</span></div>
+    <div class="card a" style="--i:5"><span class="ic">🔑</span><h3>Secrets</h3><span>Clés API dans <code>.env</code> / variables d'environnement, jamais dans le code.</span></div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <span class="tag a" style="--i:0">Perspectives</span>
+  <h2 class="a" style="--i:1">Feuille de route</h2>
+  <ul>
+    <li class="a" style="--i:2">Génération de questions par l'IA à partir d'un thème, au-delà de la notation</li>
+    <li class="a" style="--i:3">Difficulté adaptative selon les résultats réels de chaque étudiant</li>
+    <li class="a" style="--i:4">Tableaux de bord enseignants avec taux de réussite par question</li>
+    <li class="a" style="--i:5">Application adaptée au mobile et compétitions par classe ou équipe</li>
+  </ul>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <h1 class="a" style="--i:0">Merci</h1>
+  <p class="sub a" style="--i:1">Des questions ?</p>
+  <div class="chips a" style="--i:2"><span class="chip">LearnRealm · Apprendre. Jouer. Progresser.</span></div>
+</section>
+
+<div class="dots" id="dots"></div>
+<div class="nav"><button id="prev" aria-label="Précédent">‹</button><span id="count"></span><button id="next" aria-label="Suivant">›</button></div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  const dots=document.getElementById('dots');
+  slides.forEach((_,k)=>{const d=document.createElement('span');d.onclick=()=>go(k);dots.appendChild(d)});
+  let cur=0;
+  function countUp(el){const t=+el.dataset.count;let s=null;
+    const f=ts=>{s??=ts;const p=Math.min((ts-s)/1400,1);el.textContent=Math.round(t*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};
+    el.textContent=0;setTimeout(()=>requestAnimationFrame(f),900)}
+  function go(n){
+    cur=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>{s.classList.toggle('active',k===cur);s.classList.toggle('past',k<cur)});
+    [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===cur));
+    document.getElementById('prog').style.width=((cur+1)/slides.length*100)+'%';
+    document.getElementById('count').textContent=(cur+1)+' / '+slides.length;
+    slides[cur].querySelectorAll('[data-count]').forEach(countUp);
+    history.replaceState(null,'','#'+(cur+1));
+  }
+  addEventListener('keydown',e=>{
+    if(['ArrowRight',' ','PageDown','Enter'].includes(e.key))go(cur+1);
+    if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(cur-1);
+    if(e.key==='Home')go(0);if(e.key==='End')go(slides.length-1);
+    if(e.key==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+  });
+  document.getElementById('next').onclick=e=>{e.stopPropagation();go(cur+1)};
+  document.getElementById('prev').onclick=e=>{e.stopPropagation();go(cur-1)};
+  let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX);
+  addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)go(cur+(d<0?1:-1));tx=null});
+  go((parseInt(location.hash.slice(1))||1)-1);
+
+  /* particle network */
+  const cv=document.getElementById('fx'),cx=cv.getContext('2d');let W,H,P=[];
+  function size(){W=cv.width=innerWidth;H=cv.height=innerHeight;P=Array.from({length:Math.round(W*H/22000)},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.8+.6}))}
+  size();addEventListener('resize',size);
+  (function loop(){cx.clearRect(0,0,W,H);
+    for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+      cx.fillStyle='#8be9fd99';cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.28);cx.fill()}
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const dx=P[i].x-P[j].x,dy=P[i].y-P[j].y,d=dx*dx+dy*dy;
+      if(d<14000){cx.strokeStyle='rgba(124,92,255,'+(.25*(1-d/14000))+')';cx.beginPath();cx.moveTo(P[i].x,P[i].y);cx.lineTo(P[j].x,P[j].y);cx.stroke()}}
+    requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>

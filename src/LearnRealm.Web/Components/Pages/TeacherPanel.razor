@@ -1,0 +1,253 @@
+@page "/teacher"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Teacher studio | LearnRealm</PageTitle>
+
+<section class="page-heading teacher-heading">
+    <div><span class="eyebrow">Create the next adventure</span><h1>Teacher studio</h1><p>Build worlds, shape quests, and write questions for your learners.</p></div>
+    <div class="teacher-mark">✎</div>
+</section>
+
+<div class="tabs teacher-tabs" role="tablist" aria-label="Teacher tools">
+    <button class="@(_section == "world" ? "is-active" : "")" @onclick="ShowWorldSection">Worlds</button>
+    <button class="@(_section == "question" ? "is-active" : "")" @onclick="ShowQuestionSection">Questions</button>
+    <button class="@(_section == "analytics" ? "is-active" : "")" @onclick="ShowAnalyticsSection">Class analytics</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_notice))
+{
+    <div class="alert @(_noticeIsError ? "alert-error" : "alert-success")" role="status">@_notice</div>
+}
+
+<section class="teacher-content panel">
+    @if (_section == "world")
+    {
+        <div class="form-section-heading"><span class="eyebrow">Step 1</span><h2>Create a world</h2><p>Choose the subject and give the world a memorable name.</p></div>
+        <EditForm Model="_world" OnValidSubmit="CreateWorldAsync">
+            <DataAnnotationsValidator />
+            <div class="form-grid">
+                <label class="form-field"><span>World name</span><InputText @bind-Value="_world.Name" placeholder="Codewood Forest" /><ValidationMessage For="() => _world.Name" /></label>
+                <label class="form-field"><span>Slug</span><InputText @bind-Value="_world.Slug" placeholder="codewood-forest" /><ValidationMessage For="() => _world.Slug" /></label>
+                <label class="form-field"><span>Subject</span><InputSelect @bind-Value="_world.Subject"><option value="@SubjectType.Math">Math</option><option value="@SubjectType.Programming">Programming</option><option value="@SubjectType.English">English</option><option value="@SubjectType.Science">Science</option><option value="@SubjectType.History">History</option><option value="@SubjectType.Other">Other</option></InputSelect></label>
+                <label class="form-field full-field"><span>Description</span><InputTextArea @bind-Value="_world.Description" rows="3" placeholder="What will learners discover here?" /><ValidationMessage For="() => _world.Description" /></label>
+            </div>
+            <button class="button button-primary" type="submit" disabled="@_busy">@(_busy ? "Creating…" : "Create world")</button>
+        </EditForm>
+        @if (_createdWorld is not null)
+        {
+            <div class="created-resource"><span>World created</span><strong>@_createdWorld.Name</strong><code>@_createdWorld.Id</code><small>Save this ID. Your content appears on the student map after admin approval.</small></div>
+        }
+    }
+    else if (_section == "question")
+    {
+        <div class="form-section-heading"><span class="eyebrow">Step 2</span><h2>Write a question</h2><p>AI automatically sets the difficulty and XP. Correct answers stay hidden from students.</p></div>
+        <EditForm Model="_question" OnValidSubmit="CreateQuestionAsync">
+            <DataAnnotationsValidator />
+            <div class="form-grid">
+                <label class="form-field full-field"><span>World ID</span><InputText @bind-Value="_question.WorldId" placeholder="Paste a world ID" /><ValidationMessage For="() => _question.WorldId" /></label>
+                <label class="form-field full-field"><span>Question prompt</span><InputTextArea @bind-Value="_question.Prompt" rows="3" placeholder="What should learners answer?" /></label>
+                <label class="form-field"><span>Question type</span><InputSelect @bind-Value="_question.Type"><option value="@QuestionType.MultipleChoice">Multiple choice</option><option value="@QuestionType.TrueFalse">True / false</option><option value="@QuestionType.FillInTheBlank">Fill in the blank</option><option value="@QuestionType.Ordering">Ordering</option><option value="@QuestionType.CodeOutput">Code output</option></InputSelect></label>
+                <label class="form-field"><span>Time limit (seconds)</span><InputNumber @bind-Value="_question.TimeLimitSeconds" min="1" /></label>
+                <label class="form-field full-field"><span>Explanation (optional)</span><InputTextArea @bind-Value="_question.Explanation" rows="2" placeholder="Add a short explanation for later feedback." /></label>
+                @if (_question.Type is QuestionType.MultipleChoice or QuestionType.TrueFalse)
+                {
+                    <label class="form-field full-field"><span>Answer choices, one per line</span><InputTextArea @bind-Value="_question.OptionsText" rows="4" placeholder="Choice one&#10;Choice two" /></label>
+                    <label class="form-field full-field"><span>Exact correct choice</span><InputText @bind-Value="_question.CorrectChoice" placeholder="Must match one answer choice" /></label>
+                }
+                else
+                {
+                    <label class="form-field full-field"><span>Correct answer</span><InputTextArea @bind-Value="_question.CorrectAnswer" rows="3" placeholder="For ordering, enter the expected items separated by commas." /></label>
+                }
+            </div>
+            <button class="button button-primary" type="submit" disabled="@_busy">@(_busy ? "Publishing…" : "Save question")</button>
+        </EditForm>
+        @if (_createdQuestionId is Guid questionId)
+        {
+            <div class="created-resource"><span>Question saved</span><code>@questionId</code>@if (_result is not null){<small>AI difficulty: @_result.Difficulty (+@_result.QuestionXp XP). Quest now: @_result.QuestDifficulty, @_result.QuestXp XP total. @_result.Reasoning</small>}</div>
+        }
+    }
+    else
+    {
+        <div class="form-section-heading"><span class="eyebrow">See how your class is doing</span><h2>Class analytics</h2><p>Enter the class ID to view current learning progress.</p></div>
+        <div class="inline-form">
+            <label class="form-field"><span>Class ID</span><InputText @bind-Value="_classId" placeholder="Paste a class ID" /></label>
+            <button class="button button-primary" @onclick="LoadAnalyticsAsync" disabled="@_busy">Load analytics</button>
+        </div>
+        @if (_analytics is not null)
+        {
+            <div class="analytics-grid">
+                <div class="analytics-stat"><span>Enrolled students</span><strong>@_analytics.EnrolledStudents</strong></div>
+                <div class="analytics-stat"><span>Quests completed</span><strong>@_analytics.CompletedQuests</strong></div>
+                <div class="analytics-stat"><span>Average accuracy</span><strong>@_analytics.AverageAccuracy.ToString("N0")%</strong></div>
+            </div>
+            <div class="analytics-visual">
+                <div class="analytics-visual-label"><span>Class accuracy</span><strong>@_analytics.AverageAccuracy.ToString("N0")%</strong></div>
+                <div class="progress-track" role="progressbar" aria-valuenow="@Math.Clamp((int)_analytics.AverageAccuracy, 0, 100)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-fill" style="width: @Math.Clamp((int)_analytics.AverageAccuracy, 0, 100)%"></div>
+                </div>
+                <p class="muted">Refresh after a class session to see updated learning progress.</p>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private string _section = "world";
+    private readonly WorldForm _world = new();
+    private readonly QuestionForm _question = new();
+    private WorldSummary? _createdWorld;
+    private Guid? _createdQuestionId;
+    private ClassAnalytics? _analytics;
+    private string? _classId;
+    private string? _notice;
+    private bool _noticeIsError;
+    private bool _busy;
+
+    private void ShowWorldSection() => _section = "world";
+    private void ShowQuestionSection() => _section = "question";
+    private void ShowAnalyticsSection() => _section = "analytics";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = await SessionStore.GetAsync();
+        if (session is null)
+        {
+            Navigation.NavigateTo("/login");
+        }
+        else if (session.Role is not (UserRole.Teacher or UserRole.Admin))
+        {
+            Navigation.NavigateTo("/dashboard");
+        }
+    }
+
+    private async Task CreateWorldAsync()
+    {
+        await RunActionAsync(async () =>
+        {
+            _createdWorld = await Api.PostAsync<CreateWorldCommand, WorldSummary>(
+                "api/teacher/worlds",
+                new CreateWorldCommand(_world.Name, _world.Slug, _world.Description, _world.Subject));
+            _question.WorldId = _createdWorld.Id.ToString();
+            _notice = "World created. It will appear on the student map after admin approval.";
+        });
+    }
+
+    private WorldQuestionCreated? _result;
+
+    private async Task CreateQuestionAsync()
+    {
+        await RunActionAsync(async () =>
+        {
+            if (!Guid.TryParse(_question.WorldId, out var worldId))
+            {
+                throw new InvalidOperationException("Enter a valid world ID.");
+            }
+
+            var options = Array.Empty<CreateAnswerOptionCommand>();
+            string? correctAnswer = _question.CorrectAnswer;
+            if (_question.Type is QuestionType.MultipleChoice or QuestionType.TrueFalse)
+            {
+                var choices = _question.OptionsText
+                    .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (_question.Type == QuestionType.TrueFalse && choices.Length == 0)
+                {
+                    choices = ["True", "False"];
+                }
+
+                if (choices.Length < 2 || choices.Count(choice => choice == _question.CorrectChoice) != 1)
+                {
+                    throw new InvalidOperationException("Add at least two choices and select one exact correct choice.");
+                }
+
+                options = choices.Select((choice, index) =>
+                    new CreateAnswerOptionCommand(choice, choice == _question.CorrectChoice, index)).ToArray();
+                correctAnswer = null;
+            }
+
+            _result = await Api.PostAsync<CreateWorldQuestionCommand, WorldQuestionCreated>(
+                $"api/teacher/worlds/{worldId}/questions",
+                new CreateWorldQuestionCommand(
+                    _question.Prompt,
+                    _question.Type,
+                    _question.Explanation,
+                    correctAnswer,
+                    _question.TimeLimitSeconds,
+                    options));
+            _createdQuestionId = _result.QuestionId;
+            _notice = "Question saved. Difficulty and XP were chosen by AI.";
+        });
+    }
+
+    private async Task LoadAnalyticsAsync()
+    {
+        await RunActionAsync(async () =>
+        {
+            if (!Guid.TryParse(_classId, out var classId))
+            {
+                throw new InvalidOperationException("Enter a valid class ID.");
+            }
+
+            _analytics = await Api.GetAsync<ClassAnalytics>($"api/teacher/classes/{classId}/analytics");
+            _notice = "Class analytics loaded.";
+        });
+    }
+
+    private async Task RunActionAsync(Func<Task> action)
+    {
+        _busy = true;
+        _notice = null;
+        _noticeIsError = false;
+        try
+        {
+            await action();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _noticeIsError = true;
+            _notice = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            _noticeIsError = true;
+            _notice = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _noticeIsError = true;
+            _notice = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class WorldForm
+    {
+        [Required, StringLength(160)]
+        public string Name { get; set; } = string.Empty;
+        [Required, StringLength(120)]
+        public string Slug { get; set; } = string.Empty;
+        [Required, StringLength(3000)]
+        public string Description { get; set; } = string.Empty;
+        public SubjectType Subject { get; set; } = SubjectType.Programming;
+    }
+
+    private sealed class QuestionForm
+    {
+        [Required]
+        public string WorldId { get; set; } = string.Empty;
+        [Required, StringLength(4000)]
+        public string Prompt { get; set; } = string.Empty;
+        public QuestionType Type { get; set; } = QuestionType.MultipleChoice;
+        [StringLength(2000)]
+        public string? Explanation { get; set; }
+        [Range(1, int.MaxValue)]
+        public int TimeLimitSeconds { get; set; } = 30;
+        public string? CorrectAnswer { get; set; }
+        public string OptionsText { get; set; } = "True\nFalse";
+        public string CorrectChoice { get; set; } = "True";
+    }
+}

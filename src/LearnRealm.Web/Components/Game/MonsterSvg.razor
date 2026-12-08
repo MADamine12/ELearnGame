@@ -1,0 +1,107 @@
+@namespace LearnRealm.Web.Components.Game
+
+<svg class="monster-svg monster-@Size.ToString().ToLowerInvariant() mood-@Mood.ToString().ToLowerInvariant()"
+     viewBox="0 0 220 220"
+     role="img"
+     aria-label="@AriaLabel"
+     style="--monster-color:@Color; --blink-duration:@(_blinkDurationMs)ms">
+    <ellipse class="monster-shadow" cx="110" cy="194" rx="67" ry="12" />
+
+    @if (HasHorns)
+    {
+        <path class="monster-horn" d="M48 73 C27 46 44 23 60 42 C64 50 65 62 65 70 Z" />
+        <path class="monster-horn" d="M172 73 C193 46 176 23 160 42 C156 50 155 62 155 70 Z" />
+    }
+
+    @switch (Body)
+    {
+        case MonsterBody.Blob:
+            <path class="monster-body" d="M31 139 C26 93 52 51 88 42 C128 31 174 49 190 91 C205 131 184 178 143 188 C97 199 43 181 31 139 Z" />
+            break;
+        case MonsterBody.Tall:
+            <path class="monster-body" d="M60 188 C47 150 55 78 77 42 C96 26 126 26 145 43 C168 79 174 151 160 188 Z" />
+            break;
+        case MonsterBody.Round:
+            <circle class="monster-body" cx="110" cy="116" r="78" />
+            break;
+        case MonsterBody.Fluffy:
+            <path class="monster-body" d="M40 136 C19 116 34 91 51 92 C43 68 65 55 82 64 C89 38 119 35 130 55 C151 38 174 53 169 76 C194 75 204 104 185 120 C201 145 178 174 151 169 C139 194 103 197 90 176 C60 188 35 166 40 136 Z" />
+            break;
+    }
+
+    <ellipse class="monster-foot" cx="72" cy="184" rx="23" ry="13" />
+    <ellipse class="monster-foot" cx="148" cy="184" rx="23" ry="13" />
+
+    @if (EyeCount > 0)
+    {
+        @for (var index = 0; index < Math.Clamp(EyeCount, 1, 4); index++)
+        {
+            var position = EyePositions(index);
+            <g class="monster-eye" style="--blink-delay:@((BlinkDelayMs + index * 140) % 5000)ms" transform="translate(@position.X @position.Y)">
+                <circle cx="0" cy="0" r="22" fill="#ffffff" />
+                <circle class="monster-pupil" cx="2" cy="4" r="8" fill="#34344f" />
+                <circle cx="-3" cy="-1" r="3" fill="#ffffff" />
+            </g>
+        }
+    }
+
+    @if (HasHorns)
+    {
+        <circle cx="67" cy="90" r="7" fill="#ffe89a" opacity=".8" />
+        <circle cx="153" cy="90" r="7" fill="#ffe89a" opacity=".8" />
+    }
+
+    <g class="monster-mouth">
+        @if (Mood is MonsterMood.Happy or MonsterMood.Win)
+        {
+            <path d="M79 143 Q110 176 141 143 Q136 182 110 184 Q84 182 79 143 Z" fill="#34344f" />
+            <path d="M92 158 Q110 171 128 158 Q124 178 110 179 Q96 178 92 158 Z" fill="#ef7d72" />
+            <path d="M94 143 L104 143 L99 153 Z" fill="#ffffff" />
+            <path d="M116 143 L126 143 L121 153 Z" fill="#ffffff" />
+        }
+        else if (Mood == MonsterMood.Sad)
+        {
+            <path d="M88 165 Q110 145 132 165" fill="none" stroke="#34344f" stroke-width="8" stroke-linecap="round" />
+        }
+        else if (Mood == MonsterMood.Hit)
+        {
+            <path d="M89 153 L101 165 L113 153 L125 165 L137 153" fill="none" stroke="#34344f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+        }
+        else
+        {
+            <path d="M90 154 Q110 171 130 154" fill="none" stroke="#34344f" stroke-width="8" stroke-linecap="round" />
+        }
+    </g>
+</svg>
+
+@code {
+    private readonly int _blinkDurationMs = Random.Shared.Next(3000, 5001);
+
+    [Parameter] public string Color { get; set; } = "#8a71df";
+    [Parameter] public MonsterBody Body { get; set; } = MonsterBody.Round;
+    [Parameter] public MonsterMood Mood { get; set; } = MonsterMood.Idle;
+    [Parameter] public int EyeCount { get; set; } = 2;
+    [Parameter] public bool HasHorns { get; set; }
+    [Parameter] public MonsterSize Size { get; set; } = MonsterSize.Medium;
+    [Parameter] public int BlinkDelayMs { get; set; } = 2400;
+    [Parameter] public string AriaLabel { get; set; } = "Friendly monster";
+
+    private (double X, double Y) EyePositions(int index) => EyeCount switch
+    {
+        1 => (110, 106),
+        2 => index == 0 ? (82, 104) : (138, 104),
+        3 => index switch
+        {
+            0 => (72, 108),
+            1 => (110, 96),
+            _ => (148, 108)
+        },
+        _ => index switch
+        {
+            0 => (72, 96),
+            1 => (108, 90),
+            2 => (148, 96),
+            _ => (110, 126)
+        }
+    };
+}

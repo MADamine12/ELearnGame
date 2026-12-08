@@ -1,0 +1,141 @@
+@page "/worlds"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>World map | LearnRealm</PageTitle>
+
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Unfolding your map…</div>
+}
+else if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+else if (_worlds.Count == 0)
+{
+    <div class="empty-state"><span class="empty-icon">✧</span><h2>No worlds have opened yet.</h2><p>Check back soon for new learning adventures.</p></div>
+}
+else
+{
+    <section class="world-map-page lr-game" aria-labelledby="world-map-title">
+        <header class="world-map-heading">
+            <div>
+                <span class="world-map-eyebrow">Choose your next adventure</span>
+                <h1 id="world-map-title">The world map</h1>
+                <p>Follow the trail, explore a subject, and discover your next challenge.</p>
+            </div>
+            <a class="map-back-link" href="/dashboard">← Dashboard</a>
+        </header>
+
+        <div class="world-map-legend" aria-label="World status">
+            <span><i class="legend-unlocked"></i> Unlocked</span>
+            <span><i class="legend-completed">✓</i> Completed</span>
+            <span><i class="legend-locked">⌑</i> Locked</span>
+        </div>
+
+        <section class="world-route" aria-label="Learning worlds path">
+            <div class="route-sky" aria-hidden="true">
+                <span class="route-cloud route-cloud-one"></span>
+                <span class="route-cloud route-cloud-two"></span>
+                <span class="route-spark route-spark-one">✦</span>
+                <span class="route-spark route-spark-two">✧</span>
+            </div>
+            <div class="world-route-track" style="@($"--route-height:{RouteHeight}px")">
+                <svg class="route-ribbon" viewBox="@($"0 0 400 {RouteHeight}")" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="route-ribbon-shadow" d="@RoutePath" />
+                    <path class="route-ribbon-line" d="@RoutePath" />
+                    <path class="route-ribbon-dashes" d="@RoutePath" />
+                </svg>
+                @foreach (var (world, index) in _worlds.Select((world, index) => (world, index)))
+                {
+                    var state = GetNodeState(world, index);
+                    <div class="world-route-stop" style="@NodeStyle(index)">
+                        <WorldMapNode Name="@world.Name"
+                                      Subject="@world.Subject.ToString()"
+                                      Description="@world.Description"
+                                      Glyph="@SubjectGlyph(world.Subject)"
+                                      Href="@(world.IsUnlocked ? $"/worlds/{world.Id}/quests" : null)"
+                                      State="@state"
+                                      IsCurrent="@(world.IsUnlocked && index == CurrentWorldIndex)"
+                                      ShowMascot="@(world.IsUnlocked && index == CurrentWorldIndex)" />
+                    </div>
+                }
+            </div>
+            <div class="route-finish" aria-hidden="true"><span>✦</span><strong>Adventure awaits!</strong></div>
+        </section>
+    </section>
+}
+
+@code {
+    private List<WorldSummary> _worlds = [];
+    private bool _loading = true;
+    private string? _error;
+    private int CurrentWorldIndex => _worlds.FindIndex(world => world.IsUnlocked);
+    private int RouteHeight => Math.Max(_worlds.Count, 1) * 200 + 40;
+    private string RoutePath => BuildRoutePath();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            _worlds = (await Api.GetAsync<IReadOnlyList<WorldSummary>>("api/worlds")).ToList();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string SubjectGlyph(SubjectType subject) => subject switch
+    {
+        SubjectType.Math => "∑",
+        SubjectType.Programming => "⌘",
+        SubjectType.English => "Aa",
+        SubjectType.Science => "⚗",
+        SubjectType.History => "⌛",
+        _ => "✦"
+    };
+
+    private WorldMapNodeState GetNodeState(WorldSummary world, int index) =>
+        world.IsUnlocked ? WorldMapNodeState.Unlocked : WorldMapNodeState.Locked;
+
+    private static string NodeStyle(int index) =>
+        $"--node-top:{20 + index * 200}px;--node-side:{(index % 2 == 0 ? 28.5 : 71.5)}%";
+
+    private string BuildRoutePath()
+    {
+        var points = _worlds.Select((_, index) =>
+            (X: index % 2 == 0 ? 115 : 285, Y: 80 + index * 200)).ToArray();
+        if (points.Length == 0)
+        {
+            return "M 200 30 L 200 230";
+        }
+
+        var path = new System.Text.StringBuilder($"M {points[0].X} {points[0].Y}");
+        for (var index = 1; index < points.Length; index++)
+        {
+            var previous = points[index - 1];
+            var current = points[index];
+            var midY = (previous.Y + current.Y) / 2;
+            path.Append($" C {previous.X} {midY}, {current.X} {midY}, {current.X} {current.Y}");
+        }
+
+        return path.ToString();
+    }
+}

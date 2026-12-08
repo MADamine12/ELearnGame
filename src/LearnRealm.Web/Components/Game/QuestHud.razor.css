@@ -1,0 +1,106 @@
+.quest-hud {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(8px, 2vw, 18px);
+    width: 100%;
+    min-height: 70px;
+    padding: 10px clamp(10px, 2.4vw, 22px);
+    border: 1px solid rgba(255,255,255,.82);
+    border-radius: 22px;
+    background: rgba(255,255,255,.92);
+    box-shadow: var(--lr-shadow-soft, 0 10px 24px rgba(44,49,92,.14));
+    color: #30304d;
+    font-family: var(--lr-font-app, sans-serif);
+}
+
+.hud-lives,
+.hud-stats,
+.hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.hud-heart {
+    color: #dfdce7;
+    font-size: clamp(1rem, 3vw, 1.3rem);
+    text-shadow: 0 2px 0 rgba(79,54,93,.08);
+}
+
+.hud-heart.is-full { color: #ee6b7a; }
+
+.hud-xp {
+    flex: 1;
+    max-width: 230px;
+    min-width: 70px;
+}
+
+.hud-xp-copy {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: #77758d;
+    font-size: .64rem;
+    font-weight: 700;
+}
+
+.hud-xp-copy strong { color: #5142b5; font-size: .64rem; }
+
+.hud-xp-track {
+    height: 9px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #e8e4fa;
+}
+
+.hud-xp-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #6c5ce7, #a277ec);
+    transition: width 550ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.hud-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 99px;
+    background: #f5f2ff;
+    font-size: .76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.hud-coins i { color: #e5a839; font-style: normal; }
+.hud-streak i { color: #f28a45; font-style: normal; }
+
+.hud-button {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid rgba(77, 76, 120, .12);
+    border-radius: 14px;
+    background: #fff;
+    color: #5142b5;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(.34, 1.56, .64, 1), background 160ms ease;
+}
+
+.hud-button:hover { transform: translateY(-2px); background: #f4f1ff; }
+.hud-button:focus-visible { outline: 3px solid rgba(108,92,231,.45); outline-offset: 2px; }
+
+@media (max-width: 540px) {
+    .quest-hud { flex-wrap: wrap; }
+    .hud-xp { order: 2; flex-basis: calc(100% - 130px); max-width: none; }
+    .hud-stats { margin-left: auto; }
+}

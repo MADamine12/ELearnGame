@@ -1,0 +1,79 @@
+.realm-guide {
+    position: relative;
+    display: flex;
+    min-width: 180px;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px 8px 7px;
+    border: 2px solid rgba(255,255,255,.92);
+    border-radius: 25px;
+    background: linear-gradient(140deg, rgba(255,255,255,.96), rgba(241,237,255,.94));
+    box-shadow: 0 7px 0 rgba(87,73,139,.08), 0 12px 25px rgba(55,55,103,.1);
+}
+
+.guide-monster {
+    display: grid;
+    width: 78px;
+    height: 78px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 23px;
+    background: radial-gradient(circle at 50% 35%, #fff 0 34%, #e8e1ff 73%, #d7ceff 100%);
+}
+
+.realm-guide ::deep .monster-svg {
+    width: 76px;
+    height: 76px;
+    overflow: visible;
+    animation: guide-bob 2.8s ease-in-out infinite;
+}
+
+.guide-bubble {
+    position: relative;
+    margin: 0;
+    color: #484363;
+    font-family: var(--lr-font-game, "Fredoka", "Baloo 2", sans-serif);
+    font-size: .88rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.guide-bubble::before {
+    position: absolute;
+    top: 50%;
+    left: -9px;
+    width: 11px;
+    height: 11px;
+    background: #fff;
+    content: "";
+    transform: translateY(-50%) rotate(45deg);
+}
+
+.guide-spark {
+    position: absolute;
+    z-index: 1;
+    color: #f0ad42;
+    animation: guide-twinkle 2.2s ease-in-out infinite;
+}
+
+.guide-spark-one { top: 2px; left: 18px; font-size: .9rem; }
+.guide-spark-two { right: 12px; bottom: 5px; color: #8c75e8; font-size: .76rem; animation-delay: -1s; }
+
+@keyframes guide-bob {
+    50% { transform: translateY(-4px) rotate(2deg); }
+}
+
+@keyframes guide-twinkle {
+    50% { opacity: .42; transform: scale(.75) rotate(24deg); }
+}
+
+@media (max-width: 620px) {
+    .realm-guide { min-width: 0; width: fit-content; }
+    .guide-monster { width: 64px; height: 64px; border-radius: 19px; }
+    .realm-guide ::deep .monster-svg { width: 64px; height: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .realm-guide ::deep .monster-svg,
+    .guide-spark { animation: none; }
+}

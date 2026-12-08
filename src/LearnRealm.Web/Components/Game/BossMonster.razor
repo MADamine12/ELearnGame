@@ -1,0 +1,57 @@
+@namespace LearnRealm.Web.Components.Game
+
+<section class="boss-monster boss-reaction-@Reaction.ToString().ToLowerInvariant()" aria-label="@($"{Name}, boss")">
+    <div class="boss-name-tag">
+        <span class="boss-crown" aria-hidden="true">✦</span>
+        <strong>@Name</strong>
+        <span class="boss-title">BOSS</span>
+    </div>
+    <div class="boss-creature">
+        <MonsterSvg Color="@Color"
+                    Body="@Body"
+                    Mood="BossMood"
+                    EyeCount="@EyeCount"
+                    HasHorns="@HasHorns"
+                    Size="MonsterSize.Large"
+                    AriaLabel="@($"{Name}, {Reaction.ToString().ToLowerInvariant()} boss monster")" />
+        @if (Reaction == BossReaction.Roar)
+        {
+            <span class="boss-roar" aria-hidden="true">ROAR!</span>
+        }
+    </div>
+    <div class="boss-health">
+        <div class="boss-health-label">
+            <span>Boss energy</span>
+            <strong>@CurrentHp / @MaxHp</strong>
+        </div>
+        <div class="boss-health-track"
+             role="progressbar"
+             aria-label="@($"{Name} health")"
+             aria-valuenow="@CurrentHp"
+             aria-valuemin="0"
+             aria-valuemax="@MaxHp">
+            <span class="boss-health-fill" style="width:@HealthPercent%"></span>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter] public string Name { get; set; } = "Frostfang";
+    [Parameter] public string Color { get; set; } = "#f69a45";
+    [Parameter] public MonsterBody Body { get; set; } = MonsterBody.Fluffy;
+    [Parameter] public int EyeCount { get; set; } = 2;
+    [Parameter] public bool HasHorns { get; set; }
+    [Parameter] public int CurrentHp { get; set; } = 5;
+    [Parameter] public int MaxHp { get; set; } = 5;
+    [Parameter] public BossReaction Reaction { get; set; } = BossReaction.Idle;
+
+    private int SafeMaxHp => Math.Max(1, MaxHp);
+    private int SafeCurrentHp => Math.Clamp(CurrentHp, 0, SafeMaxHp);
+    private int HealthPercent => (int)Math.Round(SafeCurrentHp * 100d / SafeMaxHp);
+    private MonsterMood BossMood => Reaction switch
+    {
+        BossReaction.Hit => MonsterMood.Hit,
+        BossReaction.Defeated => MonsterMood.Sad,
+        _ => MonsterMood.Happy
+    };
+}

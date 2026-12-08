@@ -1,0 +1,173 @@
+@page "/shop"
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+
+<PageTitle>Shop | LearnRealm</PageTitle>
+
+<section class="page-heading shop-heading">
+    <div><span class="eyebrow">Spend your coins wisely</span><h1>The adventurer's shop</h1><p>Pick up a little magic for your next quest.</p></div>
+    <RealmGuide Message="Choose a treasure for your journey!" Label="Shop guide" Color="#f0a24e" Body="MonsterBody.Round" />
+    <a class="coin-purse" href="/dashboard"><span>◈</span> Inventory <span aria-hidden="true">→</span></a>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Shop sections">
+    <button class="@(_showInventory ? "" : "is-active")" role="tab" aria-selected="@(!_showInventory)" @onclick="() => SwitchTabAsync(false)">Shop</button>
+    <button class="@(_showInventory ? "is-active" : "")" role="tab" aria-selected="@_showInventory" @onclick="() => SwitchTabAsync(true)">My inventory</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_notice))
+{
+    <div class="alert @(_noticeIsError ? "alert-error" : "alert-success")" role="status">@_notice</div>
+}
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Gathering your wares…</div>
+}
+else if (_showInventory)
+{
+    @if (_inventory.Count == 0)
+    {
+        <div class="empty-state"><span class="empty-icon">◈</span><h2>Your bag is waiting.</h2><p>Items you purchase will be ready for your next adventure.</p><button class="button button-outline" @onclick="() => SwitchTabAsync(false)">Browse the shop</button></div>
+    }
+    else
+    {
+        <div class="shop-grid">
+            @foreach (var entry in _inventory)
+            {
+                <article class="shop-card inventory-card">
+                    <div class="shop-item-art">@ItemGlyph(entry.Type)</div>
+                    <span class="item-type">@entry.Type</span>
+                    <h2>@entry.Name</h2>
+                    <p>Quantity <strong>@entry.Quantity</strong></p>
+                    @if (entry.ExpiresAtUtc is DateTime expires)
+                    {
+                        <small>Expires @expires.ToLocalTime().ToString("MMM d, yyyy")</small>
+                    }
+                </article>
+            }
+        </div>
+    }
+}
+else if (_items.Count == 0)
+{
+    <div class="empty-state"><span class="empty-icon">✧</span><h2>No wares are on the shelf.</h2><p>Check back after the next restock.</p></div>
+}
+else
+{
+    <div class="shop-grid">
+        @foreach (var item in _items)
+        {
+            <article class="shop-card">
+                <div class="shop-item-art">@ItemGlyph(item.Type)</div>
+                <span class="item-type">@item.Type</span>
+                <h2>@item.Name</h2>
+                <p>@item.Description</p>
+                <div class="shop-card-foot">
+                    <span class="coin-price">◈ @item.CoinPrice</span>
+                    <button class="button button-primary button-small" disabled="@(_purchasing == item.Id)" @onclick="() => PurchaseAsync(item)">
+                        @(_purchasing == item.Id ? "Buying…" : "Buy")
+                    </button>
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private List<ShopItemSummary> _items = [];
+    private List<InventoryEntrySummary> _inventory = [];
+    private bool _showInventory;
+    private bool _loading = true;
+    private bool _noticeIsError;
+    private string? _notice;
+    private Guid? _purchasing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SwitchTabAsync(bool inventory)
+    {
+        _showInventory = inventory;
+        _notice = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            if (_showInventory)
+            {
+                _inventory = (await Api.GetAsync<IReadOnlyList<InventoryEntrySummary>>("api/shop/inventory")).ToList();
+            }
+            else
+            {
+                _items = (await Api.GetAsync<IReadOnlyList<ShopItemSummary>>("api/shop/items")).ToList();
+            }
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _noticeIsError = true;
+            _notice = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _noticeIsError = true;
+            _notice = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task PurchaseAsync(ShopItemSummary item)
+    {
+        _purchasing = item.Id;
+        _notice = null;
+        try
+        {
+            var result = await Api.PostAsync<object, ShopPurchaseResult>(
+                "api/shop/purchase",
+                new { itemId = item.Id });
+            _noticeIsError = false;
+            _notice = $"You added {item.Name} to your inventory. Coins left: {result.RemainingCoins}.";
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _noticeIsError = true;
+            _notice = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _noticeIsError = true;
+            _notice = "LearnRealm could not reach the API. Your purchase wasn't confirmed.";
+        }
+        finally
+        {
+            _purchasing = null;
+        }
+    }
+
+    private static string ItemGlyph(ItemType type) => type switch
+    {
+        ItemType.Avatar => "☻",
+        ItemType.FiftyFifty => "½",
+        ItemType.SkipQuestion => "↷",
+        ItemType.ExtraTime => "◷",
+        ItemType.DoubleXp => "×2",
+        ItemType.StreakFreeze => "❄",
+        ItemType.HeartRefill => "♥",
+        _ => "✧"
+    };
+}

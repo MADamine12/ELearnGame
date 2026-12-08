@@ -1,0 +1,785 @@
+@page "/quests/{QuestId:guid}"
+@implements IAsyncDisposable
+@inject LearnRealmApiClient Api
+@inject AuthSessionStore SessionStore
+@inject NavigationManager Navigation
+@inject SoundService Sound
+
+<PageTitle>@(_quest?.Name ?? "Quest") | LearnRealm</PageTitle>
+
+@if (_loading)
+{
+    <div class="loading-state"><span class="spinner"></span> Preparing your quest…</div>
+}
+else if (_quest is null)
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+else if (_questComplete)
+{
+    <section class="quest-complete">
+        <div class="completion-celebration" aria-hidden="true">
+            <ConfettiBurst Active="true" FullScreen="@_leveledUp" Count="@(_leveledUp ? 64 : 36)" />
+            <Sparkles Active="true" Count="18" />
+        </div>
+        <div class="completion-sparkle">✦</div>
+        <span class="eyebrow">@(_reviewComplete ? "Review complete" : "Quest complete")</span>
+        <h1>@(_reviewComplete ? "Nice work!" : "You did it!")</h1>
+        @if (_reviewComplete)
+        {
+            <p>Your review answers have been saved.</p>
+        }
+        else
+        {
+            <p>You earned <strong>@_rewardExperience XP</strong> and <strong>@_rewardCoins coins</strong>.</p>
+            @if (_leveledUp)
+            {
+                <div class="level-up-banner" role="status">
+                    <span class="level-up-badge" aria-hidden="true">✦<b>@_newLevel</b></span>
+                    <span>Level up! You reached Level @_newLevel!</span>
+                </div>
+            }
+        }
+        @if (!string.IsNullOrWhiteSpace(_levelNotice))
+        {
+            <p class="muted">@_levelNotice</p>
+        }
+        <div class="hero-actions">
+            <a class="button button-primary" href="/worlds">Back to world map</a>
+            <a class="button button-outline" href="/profile">View your profile</a>
+        </div>
+    </section>
+}
+else if (_outOfHearts)
+{
+    <section class="quest-loss" role="status">
+        <div class="loss-heart" aria-hidden="true">♥</div>
+        <MonsterSvg Color="#8a71df" Body="MonsterBody.Blob" Mood="MonsterMood.Sad"
+                    EyeCount="2" Size="MonsterSize.Medium" AriaLabel="Your hero needs a rest" />
+        <span class="eyebrow">Take a breather</span>
+        <h1>Out of hearts!</h1>
+        <p>Your adventure is saved. Hearts will refill over time, and you can return to keep learning.</p>
+        <div class="hero-actions">
+            <a class="button button-primary" href="/worlds">Back to world map</a>
+            <a class="button button-outline" href="/dashboard">See your progress</a>
+        </div>
+    </section>
+}
+else if (_quest.Questions.Count == 0)
+{
+    <section class="quest-complete">
+        <div class="completion-sparkle">✦</div>
+        <span class="eyebrow">@(_quest.IsCompleted ? "Quest complete" : "Quest review")</span>
+        <h1>@(_quest.TotalQuestionCount == 0 ? "This quest is still being built." : _quest.IsCompleted ? "You've completed this quest." : "You're all caught up.")</h1>
+        @if (_quest.TotalQuestionCount == 0)
+        {
+            <p>This quest has no published questions available yet.</p>
+        }
+        else if (_quest.CanComplete)
+        {
+            <p>Every question is correct. Claim your quest rewards.</p>
+            <button class="button button-primary" disabled="@_submitting" @onclick="CompleteQuestAndShowAsync">
+                @(_submitting ? "Saving progress…" : "Complete quest")
+            </button>
+        }
+        else if (_quest.NextReviewAtUtc is DateTime nextReviewAtUtc)
+        {
+            <p>Your next review is ready @(nextReviewAtUtc.ToLocalTime().ToString("g")).</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(_submitError))
+        {
+            <div class="alert alert-error" role="alert">@_submitError</div>
+        }
+        <a class="button button-outline" href="/worlds">Back to world map</a>
+    </section>
+}
+else
+{
+    <a class="back-link" href="/worlds">← Leave quest</a>
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-error" role="alert">@_error</div>
+    }
+
+    @if (_question is not null && _started is not null)
+    {
+        <section class="quest-game lr-game @(_darkMode ? "lr-theme-dark" : "")" aria-label="@_quest.Name">
+            <QuestHud Hearts="@(_hearts ?? 0)"
+                      MaximumHearts="@_maximumHearts"
+                      Level="@_level"
+                      ExperienceIntoLevel="@_experienceIntoLevel"
+                      ExperienceToNextLevel="@_experienceToNextLevel"
+                      Coins="@_coins"
+                      Streak="@_streak"
+                      SoundEnabled="@_soundEnabled"
+                      DarkMode="@_darkMode"
+                      OnPause="TogglePause"
+                      OnToggleSound="ToggleSoundAsync"
+                      OnToggleTheme="ToggleTheme" />
+
+            <div class="game-stage">
+                <SceneBackground Theme="SceneTheme.Snow" />
+                <div class="game-stage-content">
+                    <div class="quest-stage-meta">
+                        <div>
+                            <span class="quest-stage-eyebrow">@(_quest.Questions.Count < _quest.TotalQuestionCount ? "Review session" : _quest.IsBossQuest ? "Boss battle" : "Learning quest")</span>
+                            <h1>@_quest.Name</h1>
+                        </div>
+                        <span class="stage-timer" aria-label="@($"{_remainingSeconds} seconds remaining")">◷ @_remainingSeconds</span>
+                    </div>
+
+                    @if (_quest.IsBossQuest)
+                    {
+                        <div class="quest-boss">
+                            <BossMonster Name="@_quest.Name"
+                                         Color="@BossColor"
+                                         Body="@Boss.Body"
+                                         EyeCount="@Boss.EyeCount"
+                                         HasHorns="@Boss.HasHorns"
+                                         CurrentHp="@_bossHealth"
+                                         MaxHp="@_bossHealthMax"
+                                         Reaction="@CurrentBossReaction" />
+                        </div>
+                    }
+
+                    <FeedbackToast Visible="@_showToast" Message="@_toastMessage" Kind="@_toastKind" />
+
+                    <article class="game-question-card">
+                        <span class="question-index">Question @(_questionIndex + 1) of @_quest.Questions.Count · @_question.Difficulty</span>
+                        <h2>@_question.Prompt</h2>
+                        @if (!_answered)
+                        {
+                            @if (_question.Type is QuestionType.MultipleChoice or QuestionType.TrueFalse)
+                            {
+                                <div class="answer-ring"
+                                     style="@($"--stone-count:{_started.Options.Count}")"
+                                     role="group"
+                                     aria-label="Choose an answer with the arrow keys or tab"
+                                     tabindex="0"
+                                     @onkeydown="HandleAnswerNavigation">
+                                    <div class="ring-player">
+                                        <PlayerMonster HopToStone="@_playerHopToStone"
+                                                       AriaLabel="Your purple hero monster" />
+                                    </div>
+                                    @foreach (var (option, index) in _started.Options.Select((option, index) => (option, index)))
+                                    {
+                                        <AnswerStone Text="@option.Text"
+                                                     State="@GetStoneState(option)"
+                                                     PositionStyle="@($"--stone-angle:{index * 360d / _started.Options.Count}deg")"
+                                                     Disabled="@_submitting"
+                                                     OnSelect="@(() => SelectOption(option.Id))"
+                                                     AriaLabel="@($"Answer {index + 1}: {option.Text}")" />
+                                    }
+                                </div>
+                            }
+                            else if (_question.Type == QuestionType.Ordering)
+                            {
+                                <p class="ordering-hint">Arrange the steps, then submit. Use the arrows or drag an item to reorder it.</p>
+                                <div class="ordering-list">
+                                    @for (var index = 0; index < _orderedOptions.Count; index++)
+                                    {
+                                        var optionIndex = index;
+                                        var option = _orderedOptions[optionIndex];
+                                        <div class="ordering-option" draggable="true"
+                                             @ondragstart="() => _draggedOptionId = option.Id"
+                                             @ondragover:preventDefault="true"
+                                             @ondrop="() => DropOption(optionIndex)"
+                                             @ondrop:preventDefault="true">
+                                            <span class="drag-handle" aria-hidden="true">⠿</span>
+                                            <span class="order-number">@(optionIndex + 1)</span>
+                                            <span class="ordering-text">@option.Text</span>
+                                            <button type="button" class="icon-button" aria-label="Move up" disabled="@(optionIndex == 0)" @onclick="() => MoveOption(optionIndex, -1)">↑</button>
+                                            <button type="button" class="icon-button" aria-label="Move down" disabled="@(optionIndex == _orderedOptions.Count - 1)" @onclick="() => MoveOption(optionIndex, 1)">↓</button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <label class="form-field answer-text-field">
+                                    <span>@(_question.Type == QuestionType.CodeOutput ? "Your predicted output" : "Your answer")</span>
+                                    @if (_question.Type == QuestionType.CodeOutput)
+                                    {
+                                        <InputTextArea @bind-Value="_textAnswer" rows="4" placeholder="Type the exact output…" />
+                                    }
+                                    else
+                                    {
+                                        <InputText @bind-Value="_textAnswer" placeholder="Type your answer…" />
+                                    }
+                                </label>
+                            }
+                            <button class="button button-primary button-full game-submit"
+                                                    disabled="@(_submitting || ((_question.Type is QuestionType.MultipleChoice or QuestionType.TrueFalse) && _selectedOption is null))"
+                                    @onclick="SubmitAnswerAsync">
+                                @(_submitting ? "Checking answer…" : "Submit answer")
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="answer-feedback @(_wasCorrect == true ? "feedback-correct" : "feedback-wrong")" role="status">
+                                <span class="feedback-icon">@(_wasCorrect == true ? "✦" : "↻")</span>
+                                <div>
+                                    <strong>@(_wasCorrect == true ? "That's correct!" : "Not quite this time.")</strong>
+                                    <p>@(_wasCorrect == true ? $"+{_experienceAwarded} XP. Keep going!" : "This question will return for review.")</p>
+                                </div>
+                            </div>
+                            <button class="button button-primary button-full game-submit" disabled="@_submitting" @onclick="ContinueAsync">
+                                @(_submitting ? "Saving progress…" : _questionIndex == _quest.Questions.Count - 1 ? "Finish quest" : "Next question")
+                            </button>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_submitError))
+                        {
+                            <div class="alert alert-error" role="alert">@_submitError</div>
+                        }
+                    </article>
+                </div>
+            </div>
+
+            <div class="quest-game-foot">
+                <span>✦ +@_quest.ExperienceReward XP</span>
+                <span>◈ +@_quest.CoinReward coins</span>
+                <span>@(_quest.IsBossQuest ? "Correct answers damage the boss!" : "Every answer builds your skills.")</span>
+            </div>
+
+            @if (_paused)
+            {
+                <div class="quest-pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+                    <section class="pause-card">
+                        <span aria-hidden="true">Ⅱ</span>
+                        <h2 id="pause-title">Quest paused</h2>
+                        <p>Your timer will wait here.</p>
+                        <button type="button" class="button button-primary" @onclick="TogglePause">Keep playing</button>
+                    </section>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid QuestId { get; set; }
+
+    private QuestDetail? _quest;
+    private QuestionForStudent? _question;
+    private QuestionStartResponse? _started;
+    private readonly List<AnswerOptionForStudent> _orderedOptions = [];
+    private CancellationTokenSource? _timerCancellation;
+    private Task? _timerTask;
+    private Guid? _selectedOption;
+    private Guid? _draggedOptionId;
+    private string? _textAnswer;
+    private string? _error;
+    private string? _submitError;
+    private bool _loading = true;
+    private bool _answered;
+    private bool _submitting;
+    private bool _questComplete;
+    private bool _reviewComplete;
+    private bool _leveledUp;
+    private bool _startingLevelKnown;
+    private bool? _wasCorrect;
+    private int _questionIndex;
+    private int _remainingSeconds;
+    private int _bossHealth;
+    private int _bossHealthMax;
+    private int _experienceAwarded;
+    private int _rewardExperience;
+    private int _rewardCoins;
+    private int _startingLevel = 1;
+    private int _newLevel;
+    private int _level = 1;
+    private long _experienceIntoLevel;
+    private long _experienceToNextLevel;
+    private int _coins;
+    private int _streak;
+    private int _correctStreak;
+    private int _playerHopToStone = -1;
+    private int _keyboardOptionIndex;
+    private bool _showToast;
+    private bool _soundEnabled;
+    private bool _paused;
+    private bool _outOfHearts;
+    private bool _darkMode;
+    private string? _toastMessage;
+    private FeedbackKind _toastKind = FeedbackKind.Great;
+    private string? _levelNotice;
+    private int? _hearts;
+    private int _maximumHearts = 5;
+    private MonsterCatalogEntry Boss => MonsterCatalog.Get("ember");
+    private string BossColor => Boss.Color;
+    private BossReaction CurrentBossReaction => _bossHealth == 0 && _quest?.IsBossQuest == true
+        ? BossReaction.Defeated
+        : _answered && _wasCorrect == true
+            ? BossReaction.Hit
+            : _answered && _wasCorrect == false
+                ? BossReaction.Roar
+                : BossReaction.Idle;
+
+    protected override void OnInitialized()
+    {
+        _soundEnabled = Sound.IsEnabled;
+        Sound.EnabledChanged += OnSoundEnabledChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (await SessionStore.GetAsync() is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        _submitError = null;
+        _levelNotice = null;
+        _questComplete = false;
+        _reviewComplete = false;
+        _leveledUp = false;
+        _startingLevelKnown = false;
+        _correctStreak = 0;
+        _coins = 0;
+        _streak = 0;
+        _level = 1;
+        _experienceIntoLevel = 0;
+        _experienceToNextLevel = 1;
+        _paused = false;
+        _outOfHearts = false;
+        _questionIndex = 0;
+        _question = null;
+        _started = null;
+        try
+        {
+            var profile = await Api.GetAsync<PlayerProgressSummary>("api/profile/me");
+            _startingLevel = profile.Level;
+            _level = profile.Level;
+            _experienceIntoLevel = profile.ExperienceIntoLevel;
+            _experienceToNextLevel = profile.ExperienceToNextLevel;
+            _coins = profile.Coins;
+            _streak = profile.CurrentStreakDays;
+            _hearts = profile.Hearts;
+            _maximumHearts = profile.MaximumHearts;
+            _startingLevelKnown = true;
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _levelNotice = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _levelNotice = "Level-up celebrations may be unavailable because the profile could not be loaded.";
+        }
+
+        try
+        {
+            _quest = await Api.GetAsync<QuestDetail>($"api/quests/{QuestId}");
+            _bossHealthMax = _quest.BossHealth ?? 0;
+            _bossHealth = _bossHealthMax;
+            if (_quest.TotalQuestionCount == 0)
+            {
+                _error = "This quest does not have any published questions yet.";
+            }
+            else if (_quest.Questions.Count > 0)
+            {
+                await LoadQuestionAsync();
+            }
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _error = exception.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "This account cannot play quests. Sign out, then sign in with a Student account to start the quiz. Teacher and Admin accounts can create quests, but do not earn student progress."
+                : exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "LearnRealm could not reach the API. Check the API address and try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadQuestionAsync()
+    {
+        if (_quest is null || _questionIndex >= _quest.Questions.Count)
+        {
+            return;
+        }
+
+        _question = _quest.Questions[_questionIndex];
+        _selectedOption = null;
+        _textAnswer = null;
+        _answered = false;
+        _wasCorrect = null;
+        _submitError = null;
+        _showToast = false;
+        _paused = false;
+        _playerHopToStone = -1;
+        _keyboardOptionIndex = 0;
+        _started = await Api.PostAsync<object, QuestionStartResponse>(
+            "api/attempts/start",
+            new { questionId = _question.Id });
+        _orderedOptions.Clear();
+        _orderedOptions.AddRange(_started.Options.OrderBy(_ => Random.Shared.Next()));
+        StartTimer(_started.TimeLimitSeconds);
+    }
+
+    private async Task SubmitAnswerAsync()
+    {
+        if (_started is null || _question is null || _answered || _submitting)
+        {
+            return;
+        }
+
+        _submitting = true;
+        _submitError = null;
+        _timerCancellation?.Cancel();
+        try
+        {
+            var answer = _question.Type == QuestionType.Ordering
+                ? string.Join(",", _orderedOptions.Select(option => option.Text))
+                : _textAnswer;
+            var result = await Api.PostAsync<object, AttemptSubmissionResult>(
+                "api/attempts",
+                new
+                {
+                    questionId = _started.QuestionId,
+                    sessionId = _started.SessionId,
+                    selectedAnswerOptionId = _selectedOption,
+                    answer
+                });
+            if (result.Status != AttemptSubmissionStatus.Accepted)
+            {
+                if (result.Status == AttemptSubmissionStatus.OutOfHearts)
+                {
+                    _outOfHearts = true;
+                    _toastKind = FeedbackKind.Oops;
+                    _toastMessage = "Rest time!";
+                    await PlayEffectAsync("wrong");
+                }
+                _submitError = result.Status switch
+                {
+                    AttemptSubmissionStatus.OutOfHearts => "You're out of hearts. Take a break while they regenerate.",
+                    AttemptSubmissionStatus.RejectedByAntiCheat => $"The answer was rejected: {result.AntiCheatFailure}.",
+                    AttemptSubmissionStatus.StateChanged => "Your game state changed. Reload this question to continue.",
+                    _ => "This question is no longer available."
+                };
+                return;
+            }
+
+            _answered = true;
+            _wasCorrect = result.IsCorrect;
+            _experienceAwarded = result.ExperienceAwarded;
+            _showToast = true;
+            if (result.Hearts is not null)
+            {
+                _hearts = result.Hearts.Hearts;
+            }
+            if (result.IsCorrect == true)
+            {
+                _correctStreak++;
+                _toastKind = _correctStreak >= 3 ? FeedbackKind.Combo : FeedbackKind.Great;
+                _toastMessage = _correctStreak >= 3 ? $"Combo x{_correctStreak}!" : "Great!";
+                if (_selectedOption is Guid selectedOption)
+                {
+                    _playerHopToStone = _started.Options.ToList().FindIndex(option => option.Id == selectedOption);
+                }
+                await PlayEffectAsync("correct");
+            }
+            else
+            {
+                _correctStreak = 0;
+                _toastKind = FeedbackKind.Oops;
+                _toastMessage = "Oops!";
+                await PlayEffectAsync("wrong");
+            }
+
+            if (_quest?.IsBossQuest == true && result.IsCorrect == true)
+            {
+                var damage = Math.Max(1, (int)Math.Ceiling(_bossHealthMax / (double)_quest.Questions.Count));
+                _bossHealth = Math.Max(0, _bossHealth - damage);
+            }
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _submitError = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _submitError = "LearnRealm could not reach the API. Your answer wasn't confirmed.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task ContinueAsync()
+    {
+        if (_quest is null)
+        {
+            return;
+        }
+
+        if (_hearts == 0)
+        {
+            _outOfHearts = true;
+            return;
+        }
+
+        _submitting = true;
+        _submitError = null;
+        try
+        {
+            if (_questionIndex == _quest.Questions.Count - 1)
+            {
+                if (_quest.IsCompleted)
+                {
+                    _reviewComplete = true;
+                    _questComplete = true;
+                    return;
+                }
+
+                _quest = await Api.GetAsync<QuestDetail>($"api/quests/{QuestId}");
+                _questionIndex = 0;
+                if (_quest.CanComplete)
+                {
+                    await CompleteQuestAndShowAsync();
+                }
+                else if (_quest.Questions.Count > 0)
+                {
+                    await LoadQuestionAsync();
+                }
+
+                return;
+            }
+
+            _questionIndex++;
+            await LoadQuestionAsync();
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _submitError = exception.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "The quest is not complete yet. Missed questions return later for review."
+                : exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _submitError = "LearnRealm could not reach the API. Try again.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task CompleteQuestAndShowAsync()
+    {
+        _submitting = true;
+        _submitError = null;
+        try
+        {
+            var reward = await Api.PostWithoutBodyAsync<QuestRewardResult>($"api/quests/{QuestId}/complete");
+            _rewardExperience = reward.ExperiencePoints;
+            _rewardCoins = reward.Coins;
+            _questComplete = true;
+            await PlayEffectAsync("win");
+            try
+            {
+                var progress = await Api.GetAsync<PlayerProgressSummary>("api/profile/me");
+                _newLevel = progress.Level;
+                _leveledUp = _startingLevelKnown && _newLevel > _startingLevel;
+                if (_leveledUp)
+                {
+                    await PlayEffectAsync("level-up");
+                }
+            }
+            catch (LearnRealmApiException exception)
+            {
+                _levelNotice = exception.Message;
+            }
+            catch (HttpRequestException)
+            {
+                _levelNotice = "Quest rewards are saved, but level progress could not be refreshed.";
+            }
+        }
+        catch (LearnRealmApiException exception)
+        {
+            _submitError = exception.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "The quest is not complete yet. Missed questions will return for review."
+                : exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _submitError = "LearnRealm could not reach the API. Try again.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void StartTimer(int seconds)
+    {
+        _timerCancellation?.Cancel();
+        _remainingSeconds = seconds;
+        _timerCancellation = new CancellationTokenSource();
+        _timerTask = RunTimerAsync(_timerCancellation.Token);
+    }
+
+    private async Task RunTimerAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (!_paused && _remainingSeconds > 0)
+                {
+                    _remainingSeconds--;
+                }
+
+                await InvokeAsync(StateHasChanged);
+                if (!_paused && _remainingSeconds == 0)
+                {
+                    await InvokeAsync(SubmitAnswerAsync);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void MoveOption(int index, int offset)
+    {
+        var target = index + offset;
+        if (target < 0 || target >= _orderedOptions.Count)
+        {
+            return;
+        }
+
+        (_orderedOptions[index], _orderedOptions[target]) = (_orderedOptions[target], _orderedOptions[index]);
+    }
+
+    private AnswerStoneState GetStoneState(AnswerOptionForStudent option)
+    {
+        if (_answered && _selectedOption == option.Id)
+        {
+            return _wasCorrect == true ? AnswerStoneState.Correct : AnswerStoneState.Wrong;
+        }
+
+        return _selectedOption == option.Id ? AnswerStoneState.Selected : AnswerStoneState.Idle;
+    }
+
+    private void SelectOption(Guid optionId)
+    {
+        if (!_answered && !_submitting)
+        {
+            _selectedOption = optionId;
+        }
+    }
+
+    private void HandleAnswerNavigation(KeyboardEventArgs args)
+    {
+        if (_started is null || _started.Options.Count == 0 || _answered || _submitting)
+        {
+            return;
+        }
+
+        if (args.Key is "ArrowRight" or "ArrowDown")
+        {
+            _keyboardOptionIndex = (_keyboardOptionIndex + 1) % _started.Options.Count;
+            SelectOption(_started.Options[_keyboardOptionIndex].Id);
+        }
+        else if (args.Key is "ArrowLeft" or "ArrowUp")
+        {
+            _keyboardOptionIndex = (_keyboardOptionIndex - 1 + _started.Options.Count) % _started.Options.Count;
+            SelectOption(_started.Options[_keyboardOptionIndex].Id);
+        }
+        else if (args.Key == "Enter")
+        {
+            SelectOption(_started.Options[_keyboardOptionIndex].Id);
+        }
+    }
+
+    private void TogglePause() => _paused = !_paused;
+    private void ToggleTheme() => _darkMode = !_darkMode;
+
+    private void OnSoundEnabledChanged(bool enabled)
+    {
+        _soundEnabled = enabled;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ToggleSoundAsync()
+    {
+        try
+        {
+            await Sound.SetEnabledAsync(!_soundEnabled);
+            _soundEnabled = Sound.IsEnabled;
+        }
+        catch (Microsoft.JSInterop.JSDisconnectedException)
+        {
+            _submitError = "Sound controls are unavailable because the browser disconnected.";
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            _submitError = "Sound controls are unavailable in this browser session.";
+        }
+    }
+
+    private void DropOption(int targetIndex)
+    {
+        if (_draggedOptionId is not Guid draggedId)
+        {
+            return;
+        }
+
+        var sourceIndex = _orderedOptions.FindIndex(option => option.Id == draggedId);
+        if (sourceIndex >= 0 && sourceIndex != targetIndex)
+        {
+            var item = _orderedOptions[sourceIndex];
+            _orderedOptions.RemoveAt(sourceIndex);
+            _orderedOptions.Insert(targetIndex, item);
+        }
+
+        _draggedOptionId = null;
+    }
+
+    private async Task PlayEffectAsync(string effect)
+    {
+        try
+        {
+            await Sound.PlayAsync(effect);
+        }
+        catch (Microsoft.JSInterop.JSDisconnectedException)
+        {
+            _levelNotice = "The game effect could not play because the browser disconnected.";
+        }
+        catch (Microsoft.JSInterop.JSException)
+        {
+            _levelNotice = "Game effects are unavailable in this browser session.";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Sound.EnabledChanged -= OnSoundEnabledChanged;
+        _timerCancellation?.Cancel();
+        if (_timerTask is not null)
+        {
+            try
+            {
+                await _timerTask;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        _timerCancellation?.Dispose();
+    }
+}
